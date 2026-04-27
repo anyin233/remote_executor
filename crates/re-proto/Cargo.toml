@@ -15,8 +15,10 @@ workspace = true
 default = []
 # Pull in ssh-key for KeyFileSigner (OpenSSH private-key parsing).
 signer-keyfile = ["dep:ssh-key"]
-# Pull in tokio + nix for the SSH agent client (UnixStream).
-signer-agent = ["dep:tokio"]
+# AgentSigner uses only std::os::unix::net — no tokio runtime required.
+# The feature flag stays so the worker (which never signs) doesn't ship
+# the agent module at all.
+signer-agent = []
 # No-op convenience flag: marks consumers that need verification only.
 verify = []
 
@@ -33,8 +35,8 @@ chrono = { workspace = true }
 
 # Optional, gated by features
 ssh-key = { workspace = true, optional = true }
-tokio = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }
 rand = { workspace = true }
+tempfile = { workspace = true }

@@ -11,7 +11,7 @@ possible. Worker binaries are cross-compiled on demand for the target's
 detected `uname -sm`.
 
 ## Current Phase
-Phase 3
+Phase 4
 
 ## Phases
 
@@ -40,7 +40,14 @@ Phase 3
 - **Status:** complete
 
 ### Phase 3 — `re-proto`: pubkey parse, KeyFileSigner, AgentSigner, sign/verify task
-- **Status:** pending
+- [x] `re-proto::pubkey::parse_pubkey_blob` (ed25519, ssh-rsa with RSA min 3072)
+- [x] `re-proto::verify::verify_ssh_wire_signature` (alg cross-check, ssh-rsa rejects SHA-1 sigs)
+- [x] `re-proto::signer::keyfile::KeyFileSigner` (OpenSSH private-key files, ed25519 + rsa-sha2-512)
+- [x] `re-proto::signer::agent::AgentSigner` over `std::os::unix::net` (REQUEST_IDENTITIES + SIGN_REQUEST with `flags=4` for rsa-sha2-512)
+- [x] `re-proto::task_sig::{sign_task, verify_task}` ed25519 round-trip
+- [x] `fixtures/signatures/cases.json` for cross-language Python→Rust verify parity
+- [x] 52 tests; clippy clean; atomic commits
+- **Status:** complete
 
 ### Phase 4 — `re-proto`: model DTOs (Task, SignedTask, …) JSON parity
 - **Status:** pending
