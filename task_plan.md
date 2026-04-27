@@ -4,7 +4,7 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 4
+Phase 5
 
 ## Phases
 
@@ -27,12 +27,8 @@ Phase 4
 - **Status:** complete
 
 ### Phase 4: server 认证子系统（TDD）
-- [ ] tests: argon2 密码 / TOTP / 恢复码 / session token 颁发与失效 / SSH 公钥指纹解析
-- [ ] tests: SSH 签名 canonical string 构造与验证（ed25519 + rsa-sha2-512）
-- [ ] tests: nonce 重放、时间戳窗口、fingerprint 不一致拒绝
-- [ ] 实现 server/auth.py + server/signing.py
-- [ ] 提交：feat(server): add password/totp/ssh-signature auth
-- **Status:** pending
+- [x] tests + 实现 + 提交
+- **Status:** complete
 
 ### Phase 5: server FastAPI 路由（TDD）
 - [ ] tests via TestClient: /v1/auth/{challenge,login,logout}
