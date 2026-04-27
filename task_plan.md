@@ -4,7 +4,7 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 2
+Phase 3
 
 ## Phases
 
@@ -17,10 +17,10 @@ Phase 2
 - **Status:** complete
 
 ### Phase 2: shared 模型 + 协议常量（TDD）
-- [ ] tests: pydantic 模型 round-trip（Task, TaskState, Limits, Artifact, LogChunk, WorkerHeartbeat 等）
-- [ ] 实现 src/remote_executor/shared/models.py、constants.py
-- [ ] 提交：feat(shared): add core pydantic models and constants
-- **Status:** pending
+- [x] tests: pydantic 模型 round-trip
+- [x] 实现 shared/models.py + constants.py
+- [x] 提交
+- **Status:** complete
 
 ### Phase 3: server DB schema + 迁移（TDD）
 - [ ] tests: schema 创建、users / workers / tasks / pubkeys / sessions / nonces / audit / artifacts 表
