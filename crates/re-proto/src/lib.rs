@@ -5,3 +5,12 @@
 //! data-transfer-object shapes. Heavy IO (tokio, reqwest, sqlite) stays
 //! out — this crate stays small enough that even the worker, which only
 //! verifies, doesn't pay for parsers it doesn't need.
+//!
+//! Ported from `python/src/remote_executor/shared/`. See the plan at
+//! `/home/yanweiye/.claude/plans/rust-agent-calm-flamingo.md` for the
+//! invariants the byte-for-byte parity tests pin down.
+
+pub mod canonical;
+pub mod constants;
+pub mod pubkey;
+pub mod wire;

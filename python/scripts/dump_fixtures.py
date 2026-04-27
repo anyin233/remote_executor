@@ -1,0 +1,233 @@
+"""Produce wire-format fixture files for the Rust port.
+
+The Rust workspace asserts byte-for-byte equivalence with this Python
+implementation. We therefore freeze representative inputs here, run them
+through the Python reference code, and write the canonical bytes /
+fingerprints / signatures into JSON files under ``/fixtures/`` (relative
+to the repo root by default). The Rust tests then load those files and
+compare.
+
+Usage:
+
+    cd python
+    uv run python scripts/dump_fixtures.py            # writes ../fixtures/
+    uv run python scripts/dump_fixtures.py /tmp/out   # writes /tmp/out/
+
+The script is idempotent and meant to be re-run whenever a fixture
+bundle needs to be regenerated. It is the *last* thing removed in the
+phase-12 cutover.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+# Make the in-tree package importable without a full `uv pip install`.
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE.parent / "src"))
+
+from remote_executor.shared import signing  # noqa: E402
+
+
+def _b64(b: bytes) -> str:
+    return base64.b64encode(b).decode()
+
+
+# --------------------------------------------------------------------------
+# canonical_request — the bytes signed by every ctl→server business request
+# --------------------------------------------------------------------------
+
+CANONICAL_REQUEST_CASES: list[dict] = [
+    {
+        "label": "empty_body_get",
+        "method": "GET",
+        "path": "/v1/workers",
+        "ts": 1700000000,
+        "nonce": "abc",
+        "body": b"",
+    },
+    {
+        "label": "json_post",
+        "method": "POST",
+        "path": "/v1/tasks",
+        "ts": 1700000123,
+        "nonce": "n0001",
+        "body": b'{"hello":"world"}',
+    },
+    {
+        "label": "method_lowercased_normalised_to_upper",
+        "method": "post",
+        "path": "/v1/tasks",
+        "ts": 1700000200,
+        "nonce": "n0002",
+        "body": b"x",
+    },
+    {
+        "label": "path_with_query_preserved",
+        "method": "GET",
+        "path": "/v1/tasks/x/log?since_seq=5&stream=stdout",
+        "ts": 1700000300,
+        "nonce": "n0003",
+        "body": b"",
+    },
+    {
+        "label": "unicode_path_segment",
+        "method": "GET",
+        "path": "/v1/files/数据/report.json",
+        "ts": 1700000400,
+        "nonce": "n0004",
+        "body": b"",
+    },
+    {
+        "label": "large_body_1kb",
+        "method": "POST",
+        "path": "/v1/upload",
+        "ts": 1700000500,
+        "nonce": "n0005",
+        "body": (b"a" * 1024),
+    },
+    {
+        "label": "binary_body_with_zeros",
+        "method": "POST",
+        "path": "/v1/blob",
+        "ts": 1700000600,
+        "nonce": "n0006",
+        "body": bytes(range(256)),
+    },
+    {
+        "label": "nonce_with_url_safe_chars",
+        "method": "DELETE",
+        "path": "/v1/sessions/abc",
+        "ts": 1700000700,
+        "nonce": "abc-_def123",
+        "body": b"",
+    },
+    {
+        "label": "long_path_no_query",
+        "method": "GET",
+        "path": "/v1/" + ("seg/" * 32) + "leaf",
+        "ts": 1700000800,
+        "nonce": "n0008",
+        "body": b"",
+    },
+    {
+        "label": "json_body_with_unicode",
+        "method": "POST",
+        "path": "/v1/messages",
+        "ts": 1700000900,
+        "nonce": "n0009",
+        "body": '{"msg":"héllo, 世界"}'.encode(),
+    },
+    {
+        "label": "head_method_zero_body",
+        "method": "HEAD",
+        "path": "/v1/healthz",
+        "ts": 1700001000,
+        "nonce": "n0010",
+        "body": b"",
+    },
+    {
+        "label": "patch_with_query_and_body",
+        "method": "PATCH",
+        "path": "/v1/tasks/tsk_abc?force=true",
+        "ts": 1700001100,
+        "nonce": "n0011",
+        "body": b'{"state":"CANCELLED"}',
+    },
+]
+
+
+def dump_canonical_request(out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cases_out = []
+    for case in CANONICAL_REQUEST_CASES:
+        canonical = signing.canonical_string(
+            case["method"],
+            case["path"],
+            case["ts"],
+            case["nonce"],
+            case["body"],
+        )
+        cases_out.append(
+            {
+                "label": case["label"],
+                "method": case["method"],
+                "path": case["path"],
+                "ts": case["ts"],
+                "nonce": case["nonce"],
+                "body_b64": _b64(case["body"]),
+                "body_sha256_hex": (
+                    hashlib.sha256(case["body"]).hexdigest()
+                    if case["body"]
+                    else "0" * 64
+                ),
+                "expected_canonical_b64": _b64(canonical),
+            }
+        )
+    (out_dir / "cases.json").write_text(
+        json.dumps({"cases": cases_out}, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"  wrote {out_dir / 'cases.json'} ({len(cases_out)} cases)")
+
+
+# --------------------------------------------------------------------------
+# fingerprints — reference output for known SSH wire blobs
+# --------------------------------------------------------------------------
+
+
+def dump_fingerprints(out_dir: Path) -> None:
+    """A handful of known pubkey blobs and the fingerprints they MUST produce."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Construct deterministic Ed25519 blobs by feeding fixed 32-byte raw keys
+    # into the SSH wire format ssh_string("ssh-ed25519") || ssh_string(raw32).
+    cases = []
+    for label, raw_key in [
+        ("ed25519_zeros", bytes(32)),
+        ("ed25519_seq", bytes(range(32))),
+        ("ed25519_high", bytes([0xFF] * 32)),
+    ]:
+        blob = signing.ssh_string(b"ssh-ed25519") + signing.ssh_string(raw_key)
+        cases.append(
+            {
+                "label": label,
+                "blob_b64": _b64(blob),
+                "expected_fingerprint": signing.fingerprint_pubkey_blob(blob),
+            }
+        )
+    (out_dir / "cases.json").write_text(
+        json.dumps({"cases": cases}, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"  wrote {out_dir / 'cases.json'} ({len(cases)} cases)")
+
+
+# --------------------------------------------------------------------------
+# main
+# --------------------------------------------------------------------------
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument(
+        "out_dir",
+        nargs="?",
+        default=str(_HERE.parent.parent / "fixtures"),
+        help="output directory (default: ../fixtures relative to /python)",
+    )
+    args = p.parse_args()
+
+    out = Path(args.out_dir).resolve()
+    print(f"writing fixtures to {out}")
+    dump_canonical_request(out / "canonical_request")
+    dump_fingerprints(out / "fingerprints")
+    print("done")
+
+
+if __name__ == "__main__":
+    main()

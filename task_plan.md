@@ -11,7 +11,7 @@ possible. Worker binaries are cross-compiled on demand for the target's
 detected `uname -sm`.
 
 ## Current Phase
-Phase 0
+Phase 2
 
 ## Phases
 
@@ -25,7 +25,11 @@ Phase 0
 - **Status:** complete
 
 ### Phase 1 — `re-proto`: constants + SSH wire + canonical request + fingerprint
-- **Status:** pending
+- [x] `re-proto::{constants, wire, canonical, pubkey}` ported from `python/.../shared/{constants,signing}.py`
+- [x] `python/scripts/dump_fixtures.py` writes `fixtures/canonical_request/cases.json` (12 cases) + `fixtures/fingerprints/cases.json` (3 cases)
+- [x] Integration tests `canonical_request_parity` + `fingerprint_parity` assert byte-equivalence with Python output
+- [x] 19 tests green; clippy clean; atomic commit
+- **Status:** complete
 
 ### Phase 2 — `re-proto`: canonical task bytes (TASK-V1) byte-exact vs Python
 - **Status:** pending

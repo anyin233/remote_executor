@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {
+      "label": "ed25519_zeros",
+      "blob_b64": "AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "expected_fingerprint": "SHA256:kmYcvdi2GkPeWxB6XLjrZB8JHsy2Hm8luHMFp9GMvqk"
+    },
+    {
+      "label": "ed25519_seq",
+      "blob_b64": "AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f",
+      "expected_fingerprint": "SHA256:ZkAslGjFiUHdGf/WUL8rQvkib4PTvQatUV0OUQSncCA"
+    },
+    {
+      "label": "ed25519_high",
+      "blob_b64": "AAAAC3NzaC1lZDI1NTE5AAAAIP//////////////////////////////////////////",
+      "expected_fingerprint": "SHA256:48D9sC7DVJMSGpOHcSS3/AKz/VOmo26MOgXADP9uFHk"
+    }
+  ]
+}
