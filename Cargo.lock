@@ -1939,6 +1939,7 @@ dependencies = [
  "ed25519-dalek",
  "hex",
  "insta",
+ "rand 0.8.6",
  "rsa",
  "serde",
  "serde_json",

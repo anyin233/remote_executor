@@ -13,10 +13,11 @@ workspace = true
 
 [features]
 default = []
-# ctl-side signers (avoid pulling ssh-key/UnixStream into the worker)
-signer-keyfile = ["dep:ssh-key", "dep:rsa"]
+# Pull in ssh-key for KeyFileSigner (OpenSSH private-key parsing).
+signer-keyfile = ["dep:ssh-key"]
+# Pull in tokio + nix for the SSH agent client (UnixStream).
 signer-agent = ["dep:tokio"]
-# verification only (server + worker need this; ctl too transitively)
+# No-op convenience flag: marks consumers that need verification only.
 verify = []
 
 [dependencies]
@@ -26,13 +27,14 @@ sha2 = { workspace = true }
 base64 = { workspace = true }
 hex = { workspace = true }
 ed25519-dalek = { workspace = true }
+rsa = { workspace = true }
 thiserror = { workspace = true }
 chrono = { workspace = true }
 
 # Optional, gated by features
 ssh-key = { workspace = true, optional = true }
-rsa = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }
+rand = { workspace = true }

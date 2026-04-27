@@ -343,6 +343,55 @@ def dump_canonical_task(out_dir: Path) -> None:
     print(f"  wrote {out_dir / 'cases.json'} ({len(cases_out)} cases)")
 
 
+def dump_signatures(out_dir: Path) -> None:
+    """Dump deterministic ed25519 sign/verify cases.
+
+    The Python `cryptography.Ed25519PrivateKey.sign()` is deterministic for a
+    given key+message (RFC 8032), so we can ship known signatures the Rust
+    side must accept and re-produce."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization as _ser
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    seeds = [
+        ("ed25519_seed_a", bytes([1] * 32)),
+        ("ed25519_seed_b", bytes([2] * 32)),
+        ("ed25519_seed_c", bytes(range(32))),
+    ]
+    messages = [
+        b"",
+        b"canonical-bytes",
+        "héllo, 世界".encode("utf-8"),
+        bytes(range(256)),
+    ]
+    cases = []
+    for label, seed in seeds:
+        priv = Ed25519PrivateKey.from_private_bytes(seed)
+        # SSH wire pubkey blob for this priv key
+        raw_pub = priv.public_key().public_bytes(
+            encoding=_ser.Encoding.Raw,
+            format=_ser.PublicFormat.Raw,
+        )
+        pub_blob = signing.ssh_string(b"ssh-ed25519") + signing.ssh_string(raw_pub)
+        for i, msg in enumerate(messages):
+            raw_sig = priv.sign(msg)
+            wire = signing.ssh_string(b"ssh-ed25519") + signing.ssh_string(raw_sig)
+            cases.append(
+                {
+                    "label": f"{label}_msg{i}",
+                    "pubkey_blob_b64": _b64(pub_blob),
+                    "fingerprint": signing.fingerprint_pubkey_blob(pub_blob),
+                    "message_b64": _b64(msg),
+                    "signature_wire_b64": _b64(wire),
+                }
+            )
+    (out_dir / "cases.json").write_text(
+        json.dumps({"cases": cases}, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"  wrote {out_dir / 'cases.json'} ({len(cases)} cases)")
+
+
 def dump_fingerprints(out_dir: Path) -> None:
     """A handful of known pubkey blobs and the fingerprints they MUST produce."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -389,6 +438,7 @@ def main() -> None:
     dump_canonical_request(out / "canonical_request")
     dump_canonical_task(out / "canonical_task")
     dump_fingerprints(out / "fingerprints")
+    dump_signatures(out / "signatures")
     print("done")
 
 

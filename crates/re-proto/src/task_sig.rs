@@ -16,9 +16,18 @@
 
 use std::collections::BTreeMap;
 
+use base64::{engine::general_purpose::STANDARD, Engine};
+use ed25519_dalek::{Signer, SigningKey};
 use serde_json::Value;
+use thiserror::Error;
 
-use crate::{constants, models::Task};
+use crate::{
+    constants,
+    models::Task,
+    pubkey::fingerprint_pubkey_blob,
+    verify::{verify_ssh_wire_signature, SignatureVerifyError},
+    wire::ssh_string,
+};
 
 /// Build the canonical TASK-V1 byte string for `task`.
 ///
@@ -75,6 +84,50 @@ pub fn canonical_task_bytes(task: &Task) -> Vec<u8> {
     out.push(b'\n');
     out.extend_from_slice(&body);
     out
+}
+
+#[derive(Debug, Error)]
+pub enum TaskSignatureError {
+    #[error("signature is not valid base64: {0}")]
+    BadBase64(String),
+    #[error("task signature did not verify: {0}")]
+    Verify(#[from] SignatureVerifyError),
+}
+
+/// Compute the SSH-wire ed25519 public-key blob for a [`SigningKey`].
+pub fn ed25519_public_blob(sk: &SigningKey) -> Vec<u8> {
+    let mut blob = ssh_string(b"ssh-ed25519");
+    blob.extend(ssh_string(sk.verifying_key().as_bytes()));
+    blob
+}
+
+/// Sign `task`'s canonical bytes with the server's task-signing private
+/// key. Returns `(signature_b64, server_key_fingerprint)`.
+///
+/// Mirrors `task_signing.sign_task` in the Python tree.
+pub fn sign_task(priv_key: &SigningKey, task: &Task) -> (String, String) {
+    let canonical = canonical_task_bytes(task);
+    let raw = priv_key.sign(&canonical).to_bytes();
+    let mut wire = ssh_string(b"ssh-ed25519");
+    wire.extend(ssh_string(&raw));
+    let sig_b64 = STANDARD.encode(&wire);
+    let fp = fingerprint_pubkey_blob(&ed25519_public_blob(priv_key));
+    (sig_b64, fp)
+}
+
+/// Verify `signature_b64` against `task`'s canonical bytes using
+/// `server_pubkey_blob`. Returns `Ok(())` only when the signature is
+/// valid; every other path produces a [`TaskSignatureError`] variant.
+pub fn verify_task(
+    task: &Task,
+    signature_b64: &str,
+    server_pubkey_blob: &[u8],
+) -> Result<(), TaskSignatureError> {
+    let wire = STANDARD
+        .decode(signature_b64)
+        .map_err(|e| TaskSignatureError::BadBase64(e.to_string()))?;
+    let canonical = canonical_task_bytes(task);
+    verify_ssh_wire_signature(server_pubkey_blob, &wire, &canonical).map_err(Into::into)
 }
 
 #[cfg(test)]
@@ -189,5 +242,51 @@ mod tests {
         t.started_at = Some(chrono::Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap());
         let b = canonical_task_bytes(&t);
         assert_eq!(a, b);
+    }
+
+    fn signing_key_for_test() -> SigningKey {
+        SigningKey::from_bytes(&[7u8; 32])
+    }
+
+    #[test]
+    fn sign_then_verify_round_trip() {
+        let sk = signing_key_for_test();
+        let pub_blob = ed25519_public_blob(&sk);
+        let task = fixed_task("echo round-trip");
+        let (sig_b64, fp) = sign_task(&sk, &task);
+        assert!(fp.starts_with("SHA256:"));
+        verify_task(&task, &sig_b64, &pub_blob).expect("happy path");
+    }
+
+    #[test]
+    fn verify_rejects_tampered_payload() {
+        let sk = signing_key_for_test();
+        let pub_blob = ed25519_public_blob(&sk);
+        let task = fixed_task("echo good");
+        let (sig_b64, _) = sign_task(&sk, &task);
+        let mut tampered = task.clone();
+        tampered.payload = "rm -rf /".into();
+        let err = verify_task(&tampered, &sig_b64, &pub_blob).unwrap_err();
+        assert!(matches!(err, TaskSignatureError::Verify(_)));
+    }
+
+    #[test]
+    fn verify_rejects_wrong_pubkey() {
+        let sk = signing_key_for_test();
+        let task = fixed_task("echo");
+        let (sig_b64, _) = sign_task(&sk, &task);
+        let other = SigningKey::from_bytes(&[8u8; 32]);
+        let other_pub = ed25519_public_blob(&other);
+        let err = verify_task(&task, &sig_b64, &other_pub).unwrap_err();
+        assert!(matches!(err, TaskSignatureError::Verify(_)));
+    }
+
+    #[test]
+    fn verify_rejects_garbage_base64() {
+        let sk = signing_key_for_test();
+        let pub_blob = ed25519_public_blob(&sk);
+        let task = fixed_task("echo");
+        let err = verify_task(&task, "not-base64!!!", &pub_blob).unwrap_err();
+        assert!(matches!(err, TaskSignatureError::BadBase64(_)));
     }
 }
