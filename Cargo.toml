@@ -50,6 +50,8 @@ match_wildcard_for_single_variants = "allow"
 too_many_lines = "allow"  # axum handlers can be naturally long
 cloned_ref_to_slice_refs = "allow"
 ref_option = "allow"
+option_if_let_else = "allow"
+map_unwrap_or = "allow"
 
 [workspace.dependencies]
 # Async runtime
