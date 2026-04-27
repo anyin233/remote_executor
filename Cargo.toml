@@ -52,6 +52,7 @@ cloned_ref_to_slice_refs = "allow"
 ref_option = "allow"
 option_if_let_else = "allow"
 map_unwrap_or = "allow"
+uninlined_format_args = "allow"
 
 [workspace.dependencies]
 # Async runtime

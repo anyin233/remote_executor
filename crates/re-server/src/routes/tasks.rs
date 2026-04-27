@@ -23,18 +23,16 @@ use crate::{
 };
 
 pub fn router(state: AppState) -> Router {
+    // The artifact name comes through as a query parameter rather than a
+    // catch-all path segment, sidestepping a matchit limitation where
+    // `:task_id` and `:task_id/*rest` siblings cause `/v1/tasks/:task_id`
+    // to vanish from the route table.
     Router::new()
         .route("/v1/tasks", post(submit))
-        .route("/v1/tasks/{task_id}", get(get_task))
-        .route("/v1/tasks/{task_id}/cancel", post(cancel))
-        .route("/v1/tasks/{task_id}/log", get(tail_log))
-        // axum 0.7's matchit treats `{*name}` as not-at-the-end inside a
-        // composed route prefix; use the legacy `*name` syntax which works
-        // in this version.
-        .route(
-            "/v1/tasks/{task_id}/artifacts/*rest",
-            get(download_artifact),
-        )
+        .route("/v1/tasks/:task_id", get(get_task))
+        .route("/v1/tasks/:task_id/cancel", post(cancel))
+        .route("/v1/tasks/:task_id/log", get(tail_log))
+        .route("/v1/tasks/:task_id/artifact", get(download_artifact))
         .layer(middleware::from_fn_with_state(state.clone(), signed_request))
         .with_state(state)
 }
@@ -211,13 +209,19 @@ fn is_log_eof(state: &AppState, task_id: &str) -> bool {
     }
 }
 
+#[derive(Debug, Deserialize)]
+struct ArtifactQuery {
+    name: String,
+}
+
 async fn download_artifact(
     State(state): State<AppState>,
-    Path((task_id, rest)): Path<(String, String)>,
+    Path(task_id): Path<String>,
+    Query(q): Query<ArtifactQuery>,
     Extension(_sess): Extension<SignedSession>,
 ) -> Result<Response, StatusCode> {
     let blobs = state.settings.blobs_dir();
-    let name = &rest;
+    let name = &q.name;
     let path = storage::artifacts_dir(&blobs, &task_id).join(name);
     if !path.is_file() {
         return Err(StatusCode::NOT_FOUND);

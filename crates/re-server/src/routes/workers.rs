@@ -1,4 +1,4 @@
-//! `/v1/workers` (list) and `/v1/workers/{name}/fetch` (ad-hoc file fetch).
+//! `/v1/workers` (list) and `/v1/workers/:name/fetch` (ad-hoc file fetch).
 
 use axum::{
     extract::{Path, State},
@@ -20,7 +20,7 @@ use crate::{
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/v1/workers", get(list_workers))
-        .route("/v1/workers/{name}/fetch", post(fetch))
+        .route("/v1/workers/:name/fetch", post(fetch))
         .layer(middleware::from_fn_with_state(state.clone(), signed_request))
         .with_state(state)
 }

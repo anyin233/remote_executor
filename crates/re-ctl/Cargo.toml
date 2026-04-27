@@ -39,6 +39,8 @@ hex = { workspace = true }
 rand = { workspace = true }
 chrono = { workspace = true }
 url = { workspace = true }
+bytes = "1"
+rpassword = "7"
 
 [dev-dependencies]
 re-testkit = { path = "../re-testkit" }
