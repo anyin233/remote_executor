@@ -39,7 +39,6 @@ here? If SSH, what's the host and user?").
 - `REGISTER_CODE`        — one-shot, valid 10 minutes (from `server token issue --worker <NAME>`)
 - `WORKDIR`              — where the worker will execute payloads on disk (e.g. `/home/me/exp1`)
 - `STATE_FILE`           — where the worker persists token + pwd + server_pubkey (default `~/.local/state/remote-executor/<NAME>.json`)
-- `PYTHON_AVAILABLE`     — confirm `python3 --version` >= 3.11 on the target
 
 If the agent is in **Mode B (SSH)**, also collect: `SSH_USER`, `SSH_HOST`,
 optional `SSH_PORT`, optional `SSH_KEY_PATH`. Verify connectivity with:
@@ -47,42 +46,37 @@ optional `SSH_PORT`, optional `SSH_KEY_PATH`. Verify connectivity with:
 ssh -o BatchMode=yes -o ConnectTimeout=5 <SSH_USER>@<SSH_HOST> 'true' && echo OK
 ```
 
-## Step 1 — Get the code onto the worker host
+## Step 1 — Get the binary onto the worker host
 
-The worker shares the same wheel as the server. There are three options;
-pick **one**:
+The worker is a single static binary cross-compiled for the target's
+architecture. **Strongly preferred**: drive the build + scp from the
+admin host with the bundled `xtask`:
 
-**(a) Same filesystem**: if the repo is already accessible (mounted, NFS,
-or you're in mode A), skip to step 2.
-
-**(b) git clone** (preferred when the worker has internet + git):
 ```bash
-ssh <SSH_USER>@<SSH_HOST> 'git clone <REPO_URL> ~/remote-executor'
+cd <REPO_ROOT>
+cargo xtask deploy-worker --host <SSH_USER>@<SSH_HOST>
+# detects the remote arch via `ssh ... uname -sm`,
+# runs `cargo build --release -p re-worker --target <triple>` locally,
+# scps the binary to /tmp/re-worker.new.<pid>,
+# installs it to /usr/local/bin/re-worker (or --install-path X / --sudo)
+# and runs `re-worker --version` to verify.
 ```
 
-**(c) rsync from the agent's local repo** (preferred for air-gapped):
+The supported v1 triples: `x86_64-unknown-linux-musl`,
+`aarch64-unknown-linux-musl`, `armv7-unknown-linux-musleabihf`,
+plus macOS native (only when building on a mac host). If the local
+toolchain is missing the requested target's linker, run
+`cargo xtask doctor --triple <T>` for guidance — it'll tell you whether
+to install `musl-tools` / `aarch64-linux-musl-cross` / `cross`.
+
+If you'd rather build manually (mode A: the agent IS on the worker):
 ```bash
-rsync -av --exclude .venv --exclude __pycache__ <REPO_ROOT>/ \
-    <SSH_USER>@<SSH_HOST>:~/remote-executor/
+cd <REPO_ROOT>
+cargo build --release -p re-worker
+sudo install -m 0755 target/release/re-worker /usr/local/bin/
 ```
 
-## Step 2 — Sync deps on the worker
-
-In mode A:
-```bash
-cd <REPO_ROOT_ON_WORKER>
-uv sync
-```
-
-In mode B:
-```bash
-ssh <SSH_USER>@<SSH_HOST> 'cd ~/remote-executor && uv sync'
-```
-
-If `uv` isn't on the worker, install it first:
-```bash
-ssh <SSH_USER>@<SSH_HOST> 'curl -LsSf https://astral.sh/uv/install.sh | sh'
-```
+## Step 2 — (skipped — single binary, no deps to sync)
 
 ## Step 3 — One-shot register
 
@@ -93,7 +87,7 @@ task-signing public key. All three end up in `STATE_FILE`.
 Local:
 ```bash
 mkdir -p "$(dirname <STATE_FILE>)" "<WORKDIR>"
-uv run remote-executor worker init \
+re-worker init \
     --server  <SERVER_URL> \
     --code    <REGISTER_CODE> \
     --name    <WORKER_NAME> \
@@ -105,7 +99,7 @@ SSH:
 ```bash
 ssh <SSH_USER>@<SSH_HOST> "
     mkdir -p ~/.local/state/remote-executor /home/<SSH_USER>/exp1
-    cd ~/remote-executor && uv run remote-executor worker init \
+    cd ~/remote-executor && re-worker init \
         --server  <SERVER_URL> \
         --code    <REGISTER_CODE> \
         --name    <WORKER_NAME> \
@@ -131,7 +125,7 @@ state: <STATE_FILE>
 
 Run interactively to confirm the connection works:
 ```bash
-uv run remote-executor worker run \
+re-worker run \
     --name        <WORKER_NAME> \
     --state-file  <STATE_FILE> \
     --workdir     <WORKDIR> \
@@ -150,13 +144,13 @@ end-to-end task delivery before backgrounding it.
 ```ini
 # /etc/systemd/system/remote-executor-worker@<WORKER_NAME>.service
 [Unit]
-Description=remote-executor worker (%i)
+Description=re-worker (%i)
 After=network-online.target
 
 [Service]
 Type=simple
 WorkingDirectory=<REPO_ROOT_ON_WORKER>
-ExecStart=/usr/local/bin/uv run remote-executor worker run \
+ExecStart=/usr/local/bin/re-worker run \
     --name %i \
     --state-file /var/lib/remote-executor/%i.json \
     --workdir /var/lib/remote-executor/%i-wd \
@@ -177,7 +171,7 @@ journalctl -u remote-executor-worker@<WORKER_NAME> -f
 **Without systemd** (tmux is the friendliest for ad-hoc):
 ```bash
 tmux new -d -s re-worker-<WORKER_NAME> "
-    cd <REPO_ROOT_ON_WORKER> && uv run remote-executor worker run \
+    cd <REPO_ROOT_ON_WORKER> && re-worker run \
         --name <WORKER_NAME> \
         --state-file <STATE_FILE> \
         --workdir <WORKDIR> \
@@ -190,7 +184,7 @@ tmux ls
 
 The fastest signal is `worker list` from any logged-in ctl:
 ```bash
-remote-executor ctl worker list
+re-ctl worker list
 ```
 The new worker should appear with `IDLE` after the first poll cycle (~3 s).
 If it still says `-` after 10 s, jump to *Troubleshooting*.
@@ -200,8 +194,8 @@ If it still says `-` after 10 s, jump to *Troubleshooting*.
 A single host can run several worker processes; just give each one a
 unique `--name` and `--workdir`. Example:
 ```bash
-uv run remote-executor worker run --name lab-3-gpu0 --workdir ~/exp/gpu0 ...
-uv run remote-executor worker run --name lab-3-gpu1 --workdir ~/exp/gpu1 ...
+re-worker run --name lab-3-gpu0 --workdir ~/exp/gpu0 ...
+re-worker run --name lab-3-gpu1 --workdir ~/exp/gpu1 ...
 ```
 
 ## Troubleshooting
@@ -218,5 +212,5 @@ uv run remote-executor worker run --name lab-3-gpu1 --workdir ~/exp/gpu1 ...
 
 - [ ] `state.json` exists, mode 0600, contains `worker_token`, `server_pubkey_b64`, `client_priv_pem`
 - [ ] The fingerprint in `state.json` (`server_key_fingerprint`) matches the server's
-- [ ] `remote-executor ctl worker list` shows the worker as `IDLE`
+- [ ] `re-ctl worker list` shows the worker as `IDLE`
 - [ ] A test command (see `remote-executor-send-command`) completes end-to-end

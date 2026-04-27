@@ -13,7 +13,7 @@ inbound port reachable by ctl and workers.
 
 Activate this skill if the user asks for any of:
 
-- Standing up a fresh remote-executor server / relay
+- Standing up a fresh re-server / relay
 - Onboarding a user (alice / bob / ...) with TOTP + an SSH pubkey
 - Issuing a one-time `register code` for a new worker
 - Diagnosing a server that won't accept connections
@@ -25,22 +25,22 @@ use `remote-executor-deploy-worker`.
 ## Prerequisites — verify before doing anything
 
 ```bash
-which uv && uv --version          # uv >= 0.4
-python3 --version                  # >= 3.11
+which cargo && cargo --version    # rust toolchain (>= 1.83)
 ss -ltn | grep -E '(8000|8443|8765)\s'   # the chosen port must be free
 ```
 
-If `uv` is missing, install with `curl -LsSf https://astral.sh/uv/install.sh | sh`.
+If Rust is missing, install with `curl -LsSf https://sh.rustup.rs | sh`.
 
-## Step 1 — Sync deps inside the repo
+## Step 1 — Build the binaries
 
 ```bash
 cd <REPO_ROOT>
-uv sync
+cargo build --release --workspace
+# produces target/release/{re-server, re-worker, re-ctl}
 ```
 
-`<REPO_ROOT>` is wherever the `pyproject.toml` lives. Verify with
-`uv run remote-executor --help`.
+`<REPO_ROOT>` is wherever the workspace `Cargo.toml` lives. Verify with
+`./target/release/re-server --help`.
 
 ## Step 2 — Pick a data directory and write a config
 
@@ -74,12 +74,12 @@ Save it as `<DATA_DIR>/server.toml` (any path works, but co-locating with
 
 **Foreground (debugging):**
 ```bash
-uv run remote-executor server run --config <DATA_DIR>/server.toml
+re-server run --config <DATA_DIR>/server.toml
 ```
 
 **Background (one-shot demo):**
 ```bash
-nohup uv run remote-executor server run --config <DATA_DIR>/server.toml \
+nohup re-server run --config <DATA_DIR>/server.toml \
     > <DATA_DIR>/server.log 2>&1 &
 echo $! > <DATA_DIR>/server.pid
 ```
@@ -93,7 +93,7 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=<REPO_ROOT>
-ExecStart=/usr/local/bin/uv run remote-executor server run --config <DATA_DIR>/server.toml
+ExecStart=/usr/local/bin/re-server run --config <DATA_DIR>/server.toml
 Restart=on-failure
 User=remote-executor
 
@@ -105,26 +105,24 @@ Then `systemctl daemon-reload && systemctl enable --now remote-executor`.
 ## Step 4 — Health-check
 
 ```bash
-until curl -sf http://127.0.0.1:<PORT>/openapi.json -o /dev/null; do sleep 0.2; done
+# any unsigned ctl-protected endpoint should answer 401 once the server
+# is listening (the middleware rejects, then the TCP layer is fine).
+until curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:<PORT>/v1/workers \
+        | grep -q '^401$'; do sleep 0.2; done
 echo "server up"
 ```
 
 The first successful boot also auto-generates the **task-signing keypair**.
 Confirm with:
 ```bash
-uv run python -c "
-import sqlite3
-c = sqlite3.connect('<DATA_DIR>/re.sqlite')
-c.row_factory = sqlite3.Row
-print(c.execute('SELECT fingerprint FROM server_signing_key').fetchone()['fingerprint'])
-"
+sqlite3 <DATA_DIR>/re.sqlite 'SELECT fingerprint FROM server_signing_key'
 ```
 The output is `SHA256:<base64>` — workers will pin this fingerprint.
 
 ## Step 5 — Create the first user
 
 ```bash
-uv run remote-executor server user create --name alice \
+re-server user create --name alice \
     --password '<PASSWORD>' --data-dir <DATA_DIR>
 ```
 
@@ -134,7 +132,7 @@ The CLI prints:
 
 If the user already has an OpenSSH public key file, register it now:
 ```bash
-uv run remote-executor server user pubkey add \
+re-server user pubkey add \
     --user alice --label laptop \
     --pub /path/to/id_ed25519.pub \
     --data-dir <DATA_DIR>
@@ -150,7 +148,7 @@ sessions and to every signed request.
 For each worker that will join (each becomes a row in `workers`):
 
 ```bash
-uv run remote-executor server token issue --worker <WORKER_NAME> \
+re-server token issue --worker <WORKER_NAME> \
     --data-dir <DATA_DIR>
 ```
 
@@ -182,7 +180,7 @@ Now they can use `remote-executor-deploy-worker` and
 |---|---|---|
 | `PermissionError: '/var/lib/remote-executor'` | running with default `--config /dev/null` and no write access | always pass a real config with a writable `data_dir` |
 | `OSError: [Errno 98] Address already in use` | port collision | pick a different `bind_port` in the toml |
-| ctl `login failed: 401` | wrong password / TOTP / not-registered fingerprint | check `server audit` (`uv run remote-executor server audit -n 20 --data-dir <DATA_DIR>`); the audit row carries the failure reason |
+| ctl `login failed: 401` | wrong password / TOTP / not-registered fingerprint | check `server audit` (`re-server audit -n 20 --data-dir <DATA_DIR>`); the audit row carries the failure reason |
 | worker `init` returns `bad register code` | code expired or already consumed | issue a new code |
 
 ## Verification checklist

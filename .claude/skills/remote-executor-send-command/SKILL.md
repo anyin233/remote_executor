@@ -1,6 +1,6 @@
 ---
 name: remote-executor-send-command
-description: Use when sending a command to a specific remote-executor worker via the controller (ctl) - login, submit, tail, cancel, pull artifacts, drain the message inbox. Triggers on "run X on lab-w1", "submit a job to <worker>", "tail logs of task tsk_...", "what's the status of <task>", "show me errors from <worker>", "fetch outputs from <worker>".
+description: Use when sending a command to a specific re-worker via the controller (ctl) - login, submit, tail, cancel, pull artifacts, drain the message inbox. Triggers on "run X on lab-w1", "submit a job to <worker>", "tail logs of task tsk_...", "what's the status of <task>", "show me errors from <worker>", "fetch outputs from <worker>".
 ---
 
 # Send a command via remote-executor ctl
@@ -48,7 +48,7 @@ pipe them. The session is saved to `~/.config/remote-executor/session.json`
 
 **Interactive (a human is at the keyboard):**
 ```bash
-remote-executor ctl login \
+re-ctl login \
     --server   <SERVER_URL> \
     --username <USERNAME> \
     --ssh-key  <SSH_KEY_PATH>
@@ -57,16 +57,17 @@ remote-executor ctl login \
 
 **Headless (agent driving):**
 ```bash
-TOTP=$(uv run python -c "import pyotp; print(pyotp.TOTP('$TOTP_SECRET').now())")
+# any TOTP generator works (oathtool, 1Password CLI, pyotp). Example:
+TOTP=$(oathtool --base32 --totp "$TOTP_SECRET")
 printf '%s\n%s\n' "$PASSWORD" "$TOTP" | \
-    remote-executor ctl login \
+    re-ctl login \
         --server <SERVER_URL> --username <USERNAME> \
         --ssh-key <SSH_KEY_PATH>
 ```
 
 A successful login prints `logged in as <name> until <ts>`. Verify:
 ```bash
-remote-executor ctl worker list
+re-ctl worker list
 ```
 
 > The session token is persisted with the SSH key path; **subsequent
@@ -76,7 +77,7 @@ remote-executor ctl worker list
 
 The shape:
 ```bash
-TID=$(remote-executor ctl submit <WORKER_NAME> \
+TID=$(re-ctl submit <WORKER_NAME> \
     -c "<COMMAND_OR_SHELL_LINE>" \
     --collect "<GLOB1>,<GLOB2>" \
     --timeout <SECONDS> \
@@ -87,15 +88,15 @@ echo "task_id=$TID"
 Real examples:
 ```bash
 # (a) one-liner with no artifact collection
-TID=$(remote-executor ctl submit lab-w1 -c "uname -a && nvidia-smi -L")
+TID=$(re-ctl submit lab-w1 -c "uname -a && nvidia-smi -L")
 
 # (b) a multi-line script from a file
-TID=$(remote-executor ctl submit lab-w1 -f ./train.sh \
+TID=$(re-ctl submit lab-w1 -f ./train.sh \
         --collect "checkpoints/*.pt,results/*.json" \
         --timeout 7200)
 
 # (c) inline shell with output collection
-TID=$(remote-executor ctl submit lab-w1 \
+TID=$(re-ctl submit lab-w1 \
     -c "mkdir -p out && python -c 'open(\"out/hi.txt\",\"w\").write(\"hi\")'" \
     --collect "out/*.txt")
 ```
@@ -109,20 +110,20 @@ TID=$(remote-executor ctl submit lab-w1 \
 
 **Stream stdout in real time:**
 ```bash
-remote-executor ctl tail "$TID" --stream stdout
+re-ctl tail "$TID" --stream stdout
 # Ctrl-C when you've seen enough; the task keeps running.
 ```
 
 **Get a structured snapshot:**
 ```bash
-remote-executor ctl status "$TID"
+re-ctl status "$TID"
 # JSON: state, exit_code, final_pwd, artifacts, error, worker_seq, ...
 ```
 
 **Wait for terminal:**
 ```bash
 for _ in $(seq 1 600); do
-    s=$(remote-executor ctl status "$TID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+    s=$(re-ctl status "$TID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
     case "$s" in COMPLETED|FAILED|CANCELLED|TIMEOUT) break ;; esac
     sleep 1
 done
@@ -131,12 +132,12 @@ echo "final: $s"
 
 **Cancel a stuck task (SIGTERM → 10 s grace → SIGKILL):**
 ```bash
-remote-executor ctl cancel "$TID"
+re-ctl cancel "$TID"
 ```
 
 **Download every artifact the task collected:**
 ```bash
-remote-executor ctl pull "$TID" --out ./downloads/
+re-ctl pull "$TID" --out ./downloads/
 ```
 
 ## Step 4 — Drain errors / state-change messages
@@ -147,17 +148,17 @@ instead of polling status when you have many tasks running.
 
 **One-shot (read everything new, then mark read):**
 ```bash
-remote-executor ctl events
+re-ctl events
 ```
 
 **Long-poll forever (good for an agent watch loop):**
 ```bash
-remote-executor ctl events --watch
+re-ctl events --watch
 ```
 
 **Read but don't ack** (useful when reviewing the same set twice):
 ```bash
-remote-executor ctl events --no-ack --all
+re-ctl events --no-ack --all
 ```
 
 Each line carries: id, timestamp, kind (`task_state` | `worker_error`),
@@ -181,9 +182,9 @@ Submit the same job to many workers and follow them via the inbox:
 WORKERS=(lab-w1 lab-w2 lab-w3)
 declare -A TIDS
 for w in "${WORKERS[@]}"; do
-    TIDS[$w]=$(remote-executor ctl submit "$w" -c "uptime; nvidia-smi" --collect "")
+    TIDS[$w]=$(re-ctl submit "$w" -c "uptime; nvidia-smi" --collect "")
 done
-remote-executor ctl events --watch    # one stream of ordered terminal events
+re-ctl events --watch    # one stream of ordered terminal events
 ```
 
 When a `task_state` arrives, look up which worker it belongs to in
@@ -193,15 +194,15 @@ When a `task_state` arrives, look up which worker it belongs to in
 
 Pull files from a worker without running anything:
 ```bash
-TID=$(remote-executor ctl fetch lab-w1 --path /var/log --glob "syslog*")
+TID=$(re-ctl fetch lab-w1 --path /var/log --glob "syslog*")
 # wait until COMPLETED, then:
-remote-executor ctl pull "$TID" --out ./from-lab-w1/
+re-ctl pull "$TID" --out ./from-lab-w1/
 ```
 
 ## Logout / clean up
 
 ```bash
-remote-executor ctl logout       # revokes the session server-side and clears local session.json
+re-ctl logout       # revokes the session server-side and clears local session.json
 ```
 
 ## Troubleshooting
