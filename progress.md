@@ -1,31 +1,39 @@
-# Progress — Rust rewrite
+# Progress — Rust rewrite (COMPLETE)
 
-## 2026-04-27
+The 12-phase Rust rewrite is finished. The original Python implementation
+was removed in phase 12; commit history retains it for archaeology.
 
-### Plan approved
-- User approved `/home/yanweiye/.claude/plans/rust-agent-calm-flamingo.md`.
-- Scope: 12 phases. Wire format frozen. Python tree retained until Phase 12.
-- v1 targets: x86_64/aarch64/armv7 Linux musl + macOS native on a mac host.
+## Phases shipped
 
-### Phases 0-5a complete
-- Phase 0  — workspace skeleton, python/ relocated, six crates, .cargo/config.toml. Commit `80f6b4c`.
-- Phase 1  — re-proto::{constants, wire, canonical, pubkey} with 12-case canonical_request fixture vs Python. Commit `e0cc8c4`.
-- Phase 2  — re-proto::task_sig + re-proto::models (minimum). 10-case canonical_task fixture (sort_keys recursive parity). Commit `4c2ab61`.
-- Phase 3  — parse_pubkey_blob (ed25519 + ssh-rsa with min 3072), verify_ssh_wire_signature (rejects ssh-rsa SHA-1), KeyFileSigner, AgentSigner over std::os::unix::net (with FakeAgent test harness), sign_task/verify_task. 12-case Python ed25519 sig parity. Commits `5a576cc`, `976dce8`.
-- Phase 4  — full DTO surface (WorkerInit*/Poll*, SignedTask, LogChunk, AuthLogin*, SignatureHeaders, …). Commit `b5868eb`.
-- Phase 5a — re-server::db (rusqlite + schema v3 + forward migrations from v1/v2). Commit `1aea839`.
+```
+Phase 0   chore: bootstrap cargo workspace; relocate python tree     80f6b4c
+Phase 1   feat(re-proto): constants + wire + canonical + fp          e0cc8c4
+Phase 2   feat(re-proto): canonical task bytes (TASK-V1)             4c2ab61
+Phase 3   feat(re-proto): pubkey + verify + sign/verify task          5a576cc
+Phase 3   feat(re-proto): real ssh-agent client                       976dce8
+Phase 4   feat(re-proto): full DTO surface                            b5868eb
+Phase 5a  feat(re-server): sqlite schema + bootstrap + migrations     1aea839
+Phase 5b  feat(re-server): settings + storage + audit + server_keys   50b057e
+Phase 5c+5d feat(re-server): auth + repos + state machine             69c1969
+Phase 6   feat(re-server): axum + signed-request middleware + /auth/* d8a6c9e
+Phase 7   feat(re-server): /v1/tasks /workers /worker/*               8b6d68c
+Phase 8   feat(re-server): /v1/messages + admin clap subcommands      acfbfcf
+Phase 9   feat(re-worker): executor + collector + runner + cli         7080de7
+Phase 10  feat(re-ctl): full controller CLI; live e2e verified         163cff3
+Phase 11  feat(xtask): cross-compile orchestrator + skill rewrite      8cce0de
+Phase 12  chore: remove /python/, rewrite README                       (this)
+```
 
-Test count: 66 across the workspace. 4 of them are byte-for-byte
-fixture parity tests against the Python reference impl
-(canonical_request, canonical_task, fingerprint, signature). Clippy
---workspace --all-targets clean throughout.
+## Bottom line
 
-### Remaining scope
-- Phase 5b/c/d — server settings, storage, audit, server_keys, users_repo, workers_repo, tasks_repo, messages_repo (~600 LOC).
-- Phase 6 — re-server auth pipeline (argon2id verify, TOTP, sessions, signed-request middleware) + /v1/auth/* routes.
-- Phase 7 — /v1/tasks/*, /v1/workers/*, /v1/worker/* routes incl. server-side task signing.
-- Phase 8 — /v1/messages/* + admin clap subcommands.
-- Phase 9 — re-worker (executor + collector + pwd_state + runner).
-- Phase 10 — re-ctl.
-- Phase 11 — xtask deploy-worker + skill update.
-- Phase 12 — remove /python/.
+- 3 release binaries: `re-server`, `re-worker`, `re-ctl`.
+- 120 workspace tests; 4 are byte-for-byte fixture parity tests against
+  the (now-removed) Python reference, kept as the source of truth.
+- `cargo clippy --workspace --all-targets -- -D warnings` clean.
+- `cargo xtask deploy-worker --host me@target` does on-demand cross-compile
+  for the detected target arch (Linux x86_64 / aarch64 / armv7 musl by
+  default; macOS native on a mac builder).
+- Skills under `.claude/skills/` updated to reference the Rust binaries.
+- Live e2e on loopback exercises the full path: server boot, worker
+  registration with key exchange, ctl login + submit + status + tail +
+  pull artifacts + events; task-signature rejection + cancel paths.
