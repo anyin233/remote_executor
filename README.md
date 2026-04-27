@@ -1,8 +1,16 @@
-# remote-executor (Rust)
+# dragoon
 
-A public-relay command executor for long-running experiments. The model
-is **ctl → server → worker(s)** over HTTPS: every component connects out,
-so no NAT/firewall holes are needed on the worker boxes.
+[![crates.io: dragoon-proto](https://img.shields.io/crates/v/dragoon-proto.svg?label=dragoon-proto)](https://crates.io/crates/dragoon-proto)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+
+> **Disconnected Rapid Guidance Once-deployed Operational Network** — a
+> public-relay command executor for long-running experiments, named
+> after the Gundam SEED 浮游炮 system since the architecture is
+> isomorphic: a controller pilots remote autonomous nodes that execute
+> tasks under cryptographically authenticated commands.
+
+The model is **ctl → server → worker(s)** over HTTPS: every component
+connects out, so no NAT/firewall holes are needed on the worker boxes.
 
 Three binaries, one Cargo workspace:
 
@@ -152,3 +160,12 @@ Every assigned task is signed by the per-server ed25519 task-signing
 key. Worker pins the public key on `init` and rejects any
 out-of-signature, mismatched-name, or out-of-order-seq task with
 `error="bad_task_signature: <reason>"` *before* spawning a subprocess.
+
+## License
+
+Dual-licensed under either of:
+
+- [Apache License, Version 2.0](LICENSE-APACHE)
+- [MIT license](LICENSE-MIT)
+
+at your option.
