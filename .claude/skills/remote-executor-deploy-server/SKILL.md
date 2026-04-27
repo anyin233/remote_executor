@@ -13,7 +13,7 @@ inbound port reachable by ctl and workers.
 
 Activate this skill if the user asks for any of:
 
-- Standing up a fresh re-server / relay
+- Standing up a fresh dragoon-server / relay
 - Onboarding a user (alice / bob / ...) with TOTP + an SSH pubkey
 - Issuing a one-time `register code` for a new worker
 - Diagnosing a server that won't accept connections
@@ -36,11 +36,11 @@ If Rust is missing, install with `curl -LsSf https://sh.rustup.rs | sh`.
 ```bash
 cd <REPO_ROOT>
 cargo build --release --workspace
-# produces target/release/{re-server, re-worker, re-ctl}
+# produces target/release/{dragoon-server, dragoon-worker, dragoon-ctl}
 ```
 
 `<REPO_ROOT>` is wherever the workspace `Cargo.toml` lives. Verify with
-`./target/release/re-server --help`.
+`./target/release/dragoon-server --help`.
 
 ## Step 2 — Pick a data directory and write a config
 
@@ -74,12 +74,12 @@ Save it as `<DATA_DIR>/server.toml` (any path works, but co-locating with
 
 **Foreground (debugging):**
 ```bash
-re-server run --config <DATA_DIR>/server.toml
+dragoon-server run --config <DATA_DIR>/server.toml
 ```
 
 **Background (one-shot demo):**
 ```bash
-nohup re-server run --config <DATA_DIR>/server.toml \
+nohup dragoon-server run --config <DATA_DIR>/server.toml \
     > <DATA_DIR>/server.log 2>&1 &
 echo $! > <DATA_DIR>/server.pid
 ```
@@ -93,7 +93,7 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=<REPO_ROOT>
-ExecStart=/usr/local/bin/re-server run --config <DATA_DIR>/server.toml
+ExecStart=/usr/local/bin/dragoon-server run --config <DATA_DIR>/server.toml
 Restart=on-failure
 User=remote-executor
 
@@ -122,7 +122,7 @@ The output is `SHA256:<base64>` — workers will pin this fingerprint.
 ## Step 5 — Create the first user
 
 ```bash
-re-server user create --name alice \
+dragoon-server user create --name alice \
     --password '<PASSWORD>' --data-dir <DATA_DIR>
 ```
 
@@ -132,7 +132,7 @@ The CLI prints:
 
 If the user already has an OpenSSH public key file, register it now:
 ```bash
-re-server user pubkey add \
+dragoon-server user pubkey add \
     --user alice --label laptop \
     --pub /path/to/id_ed25519.pub \
     --data-dir <DATA_DIR>
@@ -148,7 +148,7 @@ sessions and to every signed request.
 For each worker that will join (each becomes a row in `workers`):
 
 ```bash
-re-server token issue --worker <WORKER_NAME> \
+dragoon-server token issue --worker <WORKER_NAME> \
     --data-dir <DATA_DIR>
 ```
 
@@ -180,7 +180,7 @@ Now they can use `remote-executor-deploy-worker` and
 |---|---|---|
 | `PermissionError: '/var/lib/remote-executor'` | running with default `--config /dev/null` and no write access | always pass a real config with a writable `data_dir` |
 | `OSError: [Errno 98] Address already in use` | port collision | pick a different `bind_port` in the toml |
-| ctl `login failed: 401` | wrong password / TOTP / not-registered fingerprint | check `server audit` (`re-server audit -n 20 --data-dir <DATA_DIR>`); the audit row carries the failure reason |
+| ctl `login failed: 401` | wrong password / TOTP / not-registered fingerprint | check `server audit` (`dragoon-server audit -n 20 --data-dir <DATA_DIR>`); the audit row carries the failure reason |
 | worker `init` returns `bad register code` | code expired or already consumed | issue a new code |
 
 ## Verification checklist

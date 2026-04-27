@@ -1,0 +1,51 @@
+[package]
+name = "dragoon-ctl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Controller CLI for the dragoon remote-executor: SSH-signed requests, submit/tail/cancel/pull/events."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "dragoon-ctl"
+path = "src/main.rs"
+
+[dependencies]
+dragoon-proto = { path = "../dragoon-proto", version = "0.1", features = ["signer-keyfile", "signer-agent", "verify"] }
+
+tokio = { workspace = true }
+reqwest = { workspace = true }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+
+clap = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+ssh-key = { workspace = true }
+ed25519-dalek = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+chrono = { workspace = true }
+url = { workspace = true }
+bytes = "1"
+rpassword = "7"
+
+[dev-dependencies]
+dragoon-testkit = { path = "../dragoon-testkit", version = "0.1" }
+tempfile = { workspace = true }

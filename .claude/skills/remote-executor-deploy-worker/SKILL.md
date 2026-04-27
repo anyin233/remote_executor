@@ -56,10 +56,10 @@ admin host with the bundled `xtask`:
 cd <REPO_ROOT>
 cargo xtask deploy-worker --host <SSH_USER>@<SSH_HOST>
 # detects the remote arch via `ssh ... uname -sm`,
-# runs `cargo build --release -p re-worker --target <triple>` locally,
-# scps the binary to /tmp/re-worker.new.<pid>,
-# installs it to /usr/local/bin/re-worker (or --install-path X / --sudo)
-# and runs `re-worker --version` to verify.
+# runs `cargo build --release -p dragoon-worker --target <triple>` locally,
+# scps the binary to /tmp/dragoon-worker.new.<pid>,
+# installs it to /usr/local/bin/dragoon-worker (or --install-path X / --sudo)
+# and runs `dragoon-worker --version` to verify.
 ```
 
 The supported v1 triples: `x86_64-unknown-linux-musl`,
@@ -72,8 +72,8 @@ to install `musl-tools` / `aarch64-linux-musl-cross` / `cross`.
 If you'd rather build manually (mode A: the agent IS on the worker):
 ```bash
 cd <REPO_ROOT>
-cargo build --release -p re-worker
-sudo install -m 0755 target/release/re-worker /usr/local/bin/
+cargo build --release -p dragoon-worker
+sudo install -m 0755 target/release/dragoon-worker /usr/local/bin/
 ```
 
 ## Step 2 — (skipped — single binary, no deps to sync)
@@ -87,7 +87,7 @@ task-signing public key. All three end up in `STATE_FILE`.
 Local:
 ```bash
 mkdir -p "$(dirname <STATE_FILE>)" "<WORKDIR>"
-re-worker init \
+dragoon-worker init \
     --server  <SERVER_URL> \
     --code    <REGISTER_CODE> \
     --name    <WORKER_NAME> \
@@ -99,7 +99,7 @@ SSH:
 ```bash
 ssh <SSH_USER>@<SSH_HOST> "
     mkdir -p ~/.local/state/remote-executor /home/<SSH_USER>/exp1
-    cd ~/remote-executor && re-worker init \
+    cd ~/remote-executor && dragoon-worker init \
         --server  <SERVER_URL> \
         --code    <REGISTER_CODE> \
         --name    <WORKER_NAME> \
@@ -125,7 +125,7 @@ state: <STATE_FILE>
 
 Run interactively to confirm the connection works:
 ```bash
-re-worker run \
+dragoon-worker run \
     --name        <WORKER_NAME> \
     --state-file  <STATE_FILE> \
     --workdir     <WORKDIR> \
@@ -144,13 +144,13 @@ end-to-end task delivery before backgrounding it.
 ```ini
 # /etc/systemd/system/remote-executor-worker@<WORKER_NAME>.service
 [Unit]
-Description=re-worker (%i)
+Description=dragoon-worker (%i)
 After=network-online.target
 
 [Service]
 Type=simple
 WorkingDirectory=<REPO_ROOT_ON_WORKER>
-ExecStart=/usr/local/bin/re-worker run \
+ExecStart=/usr/local/bin/dragoon-worker run \
     --name %i \
     --state-file /var/lib/remote-executor/%i.json \
     --workdir /var/lib/remote-executor/%i-wd \
@@ -170,8 +170,8 @@ journalctl -u remote-executor-worker@<WORKER_NAME> -f
 
 **Without systemd** (tmux is the friendliest for ad-hoc):
 ```bash
-tmux new -d -s re-worker-<WORKER_NAME> "
-    cd <REPO_ROOT_ON_WORKER> && re-worker run \
+tmux new -d -s dragoon-worker-<WORKER_NAME> "
+    cd <REPO_ROOT_ON_WORKER> && dragoon-worker run \
         --name <WORKER_NAME> \
         --state-file <STATE_FILE> \
         --workdir <WORKDIR> \
@@ -184,7 +184,7 @@ tmux ls
 
 The fastest signal is `worker list` from any logged-in ctl:
 ```bash
-re-ctl worker list
+dragoon-ctl worker list
 ```
 The new worker should appear with `IDLE` after the first poll cycle (~3 s).
 If it still says `-` after 10 s, jump to *Troubleshooting*.
@@ -194,8 +194,8 @@ If it still says `-` after 10 s, jump to *Troubleshooting*.
 A single host can run several worker processes; just give each one a
 unique `--name` and `--workdir`. Example:
 ```bash
-re-worker run --name lab-3-gpu0 --workdir ~/exp/gpu0 ...
-re-worker run --name lab-3-gpu1 --workdir ~/exp/gpu1 ...
+dragoon-worker run --name lab-3-gpu0 --workdir ~/exp/gpu0 ...
+dragoon-worker run --name lab-3-gpu1 --workdir ~/exp/gpu1 ...
 ```
 
 ## Troubleshooting
@@ -212,5 +212,5 @@ re-worker run --name lab-3-gpu1 --workdir ~/exp/gpu1 ...
 
 - [ ] `state.json` exists, mode 0600, contains `worker_token`, `server_pubkey_b64`, `client_priv_pem`
 - [ ] The fingerprint in `state.json` (`server_key_fingerprint`) matches the server's
-- [ ] `re-ctl worker list` shows the worker as `IDLE`
+- [ ] `dragoon-ctl worker list` shows the worker as `IDLE`
 - [ ] A test command (see `remote-executor-send-command`) completes end-to-end

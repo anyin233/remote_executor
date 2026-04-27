@@ -8,14 +8,14 @@ Three binaries, one Cargo workspace:
 
 | Binary       | Role |
 |--------------|------|
-| `re-server`  | Public-relay HTTP server (axum + rusqlite). The only host that needs an inbound port. |
-| `re-worker`  | Execution agent. Polls the server, runs shell payloads, streams logs/artifacts back. |
-| `re-ctl`     | Controller CLI. Submits commands, tails logs, drains the message inbox. |
+| `dragoon-server`  | Public-relay HTTP server (axum + rusqlite). The only host that needs an inbound port. |
+| `dragoon-worker`  | Execution agent. Polls the server, runs shell payloads, streams logs/artifacts back. |
+| `dragoon-ctl`     | Controller CLI. Submits commands, tails logs, drains the message inbox. |
 
 The original Python implementation lives in git history (last commit:
 `8cce0de` deletes it). Wire format, SQLite schema, canonical strings and
 fingerprints are byte-for-byte unchanged — fixture parity tests in
-`crates/re-proto/tests/` lock that down.
+`crates/dragoon-proto/tests/` lock that down.
 
 See [`docs/plans/2026-04-27-remote-executor-design.md`](docs/plans/2026-04-27-remote-executor-design.md)
 for the full design (auth model, protocol, state machine).
@@ -24,7 +24,7 @@ for the full design (auth model, protocol, state machine).
 
 ```bash
 cargo build --release --workspace
-# produces target/release/{re-server, re-worker, re-ctl}
+# produces target/release/{dragoon-server, dragoon-worker, dragoon-ctl}
 ```
 
 Tests: `cargo test --workspace` (~120 unit + integration tests, including
@@ -46,28 +46,28 @@ public_url = "http://127.0.0.1:8765"
 EOF
 
 # admin pipeline
-echo hunter2 | ./target/release/re-server user create --name alice --data-dir "$DATA/srv"
+echo hunter2 | ./target/release/dragoon-server user create --name alice --data-dir "$DATA/srv"
 TOTP_SECRET=...                                 # printed by the previous step
-./target/release/re-server user pubkey add --user alice --pub "$DATA/id.pub" --data-dir "$DATA/srv"
-CODE=$(./target/release/re-server token issue --worker lab-w1 --data-dir "$DATA/srv" | awk '{print $NF}')
+./target/release/dragoon-server user pubkey add --user alice --pub "$DATA/id.pub" --data-dir "$DATA/srv"
+CODE=$(./target/release/dragoon-server token issue --worker lab-w1 --data-dir "$DATA/srv" | awk '{print $NF}')
 
 # server up
-./target/release/re-server run --config "$DATA/server.toml" &
+./target/release/dragoon-server run --config "$DATA/server.toml" &
 
 # worker register + run (on the same or a different box)
-./target/release/re-worker init --server http://127.0.0.1:8765 --code "$CODE" \
+./target/release/dragoon-worker init --server http://127.0.0.1:8765 --code "$CODE" \
     --name lab-w1 --workdir "$DATA/wd" --state-file "$DATA/state.json"
-./target/release/re-worker run --name lab-w1 --state-file "$DATA/state.json" \
+./target/release/dragoon-worker run --name lab-w1 --state-file "$DATA/state.json" \
     --workdir "$DATA/wd" --server http://127.0.0.1:8765 &
 
 # ctl: log in, submit, watch
 TOTP=$(oathtool --base32 --totp "$TOTP_SECRET")
-printf 'hunter2\n%s\n' "$TOTP" | ./target/release/re-ctl login \
+printf 'hunter2\n%s\n' "$TOTP" | ./target/release/dragoon-ctl login \
     --server http://127.0.0.1:8765 --username alice --ssh-key "$DATA/id"
-./target/release/re-ctl worker list
-TID=$(./target/release/re-ctl submit lab-w1 -c "echo hello-from-rust && hostname")
-./target/release/re-ctl tail "$TID"
-./target/release/re-ctl events
+./target/release/dragoon-ctl worker list
+TID=$(./target/release/dragoon-ctl submit lab-w1 -c "echo hello-from-rust && hostname")
+./target/release/dragoon-ctl tail "$TID"
+./target/release/dragoon-ctl events
 ```
 
 ## Cross-compile a worker for another arch
@@ -79,17 +79,17 @@ scps it over and installs.
 ```bash
 cargo xtask deploy-worker --host me@some-arm-box
 # detects Linux aarch64 -> aarch64-unknown-linux-musl
-# cargo build --release -p re-worker --target aarch64-unknown-linux-musl
-# scp -> /tmp/re-worker.new.<pid> -> install -m 0755 to /usr/local/bin/re-worker
+# cargo build --release -p dragoon-worker --target aarch64-unknown-linux-musl
+# scp -> /tmp/dragoon-worker.new.<pid> -> install -m 0755 to /usr/local/bin/dragoon-worker
 ```
 
 Build all supported triples for an offline distribution:
 
 ```bash
 cargo xtask release-all-triples
-ls dist/   # re-worker-x86_64-unknown-linux-musl
-           # re-worker-aarch64-unknown-linux-musl
-           # re-worker-armv7-unknown-linux-musleabihf
+ls dist/   # dragoon-worker-x86_64-unknown-linux-musl
+           # dragoon-worker-aarch64-unknown-linux-musl
+           # dragoon-worker-armv7-unknown-linux-musleabihf
 ```
 
 If a target's musl linker isn't on `PATH`, `cargo xtask doctor --triple T`
@@ -104,23 +104,23 @@ on a mac host — Linux→Mac cross-compilation is intentionally out of scope.
 
 ```
 crates/
-    re-proto/   shared protocol primitives (constants, wire format,
+    dragoon-proto/   shared protocol primitives (constants, wire format,
                 canonical strings, signers, models). Pure-Rust, no
                 tokio/reqwest/sqlite. The byte-parity fixture tests
                 live here.
-    re-server/  axum app + rusqlite (bundled) + argon2id + totp-rs +
+    dragoon-server/  axum app + rusqlite (bundled) + argon2id + totp-rs +
                 ed25519/RSA key handling. Routes:
                   /v1/auth/{challenge,login,logout}
                   /v1/workers, /v1/workers/{name}/fetch
                   /v1/tasks, /v1/tasks/{id}/{cancel,log,artifact}
                   /v1/messages, /v1/messages/ack
                   /v1/worker/{init,poll,log,finish,blob}
-    re-worker/  reqwest + nix (setsid + killpg) + globset + walkdir.
+    dragoon-worker/  reqwest + nix (setsid + killpg) + globset + walkdir.
                 Spawns bash -c in its own process group; threaded
                 stdout/stderr readers; SIGTERM→grace→SIGKILL on cancel.
-    re-ctl/     reqwest signed-request client (KeyFileSigner or
+    dragoon-ctl/     reqwest signed-request client (KeyFileSigner or
                 AgentSigner over SSH_AUTH_SOCK) + clap CLI.
-    re-testkit/ dev-only fixture loaders + harness.
+    dragoon-testkit/ dev-only fixture loaders + harness.
 xtask/          cross-compile orchestrator (see above).
 fixtures/       JSON fixtures committed to repo; the source of truth
                 for canonical_request, canonical_task, fingerprints

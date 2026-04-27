@@ -10,18 +10,18 @@ the Python tree was removed in phase 12.
 | # | Description | Commit |
 |---|---|---|
 | 0  | Cargo workspace skeleton; relocate Python into /python/ | `80f6b4c` |
-| 1  | re-proto: constants + ssh wire + canonical request + fingerprint | `e0cc8c4` |
-| 2  | re-proto: canonical_task_bytes (TASK-V1) byte-parity vs Python | `4c2ab61` |
-| 3  | re-proto: pubkey, verify, KeyFileSigner, AgentSigner, sign/verify task | `5a576cc` `976dce8` |
-| 4  | re-proto: full DTO surface (WorkerInit*/Poll*/SignedTask/AuthLogin*/...) | `b5868eb` |
-| 5a | re-server: rusqlite + schema v3 + forward migrations | `1aea839` |
-| 5b | re-server: settings + storage + audit + server_keys | `50b057e` |
-| 5c+5d | re-server: auth + users_repo + workers_repo + tasks_repo + messages_repo | `69c1969` |
-| 6  | re-server: axum app + signed-request middleware + /v1/auth/* | `d8a6c9e` |
-| 7  | re-server: /v1/tasks/*, /v1/workers/*, /v1/worker/* | `8b6d68c` |
-| 8  | re-server: /v1/messages/* + admin clap subcommands | `acfbfcf` |
-| 9  | re-worker: executor (nix setsid+killpg) + collector + pwd_state + runner | `7080de7` |
-| 10 | re-ctl: signed http client + full clap CLI | `163cff3` |
+| 1  | dragoon-proto: constants + ssh wire + canonical request + fingerprint | `e0cc8c4` |
+| 2  | dragoon-proto: canonical_task_bytes (TASK-V1) byte-parity vs Python | `4c2ab61` |
+| 3  | dragoon-proto: pubkey, verify, KeyFileSigner, AgentSigner, sign/verify task | `5a576cc` `976dce8` |
+| 4  | dragoon-proto: full DTO surface (WorkerInit*/Poll*/SignedTask/AuthLogin*/...) | `b5868eb` |
+| 5a | dragoon-server: rusqlite + schema v3 + forward migrations | `1aea839` |
+| 5b | dragoon-server: settings + storage + audit + server_keys | `50b057e` |
+| 5c+5d | dragoon-server: auth + users_repo + workers_repo + tasks_repo + messages_repo | `69c1969` |
+| 6  | dragoon-server: axum app + signed-request middleware + /v1/auth/* | `d8a6c9e` |
+| 7  | dragoon-server: /v1/tasks/*, /v1/workers/*, /v1/worker/* | `8b6d68c` |
+| 8  | dragoon-server: /v1/messages/* + admin clap subcommands | `acfbfcf` |
+| 9  | dragoon-worker: executor (nix setsid+killpg) + collector + pwd_state + runner | `7080de7` |
+| 10 | dragoon-ctl: signed http client + full clap CLI | `163cff3` |
 | 11 | xtask cross-compile (deploy-worker / release-all-triples) + skill rewrite | `8cce0de` |
 | 12 | Remove /python/, README rewrite, final cleanup | this commit |
 
@@ -37,9 +37,9 @@ test ! -d python/                                       # legacy tree gone
 ```
 
 Live e2e (phase 10 commit message records the full transcript) confirms:
-- re-server boots, accepts signed admin commands
-- re-worker init exchanges keys, persists state.json with the server pubkey
-- re-ctl login → submit → status → tail → pull → events all work
+- dragoon-server boots, accepts signed admin commands
+- dragoon-worker init exchanges keys, persists state.json with the server pubkey
+- dragoon-ctl login → submit → status → tail → pull → events all work
 - task signing rejects bad signatures + out-of-order worker_seq
 - cancel: SIGTERM → grace → SIGKILL via the cached pgid
 

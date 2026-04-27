@@ -1,6 +1,6 @@
 ---
 name: remote-executor-send-command
-description: Use when sending a command to a specific re-worker via the controller (ctl) - login, submit, tail, cancel, pull artifacts, drain the message inbox. Triggers on "run X on lab-w1", "submit a job to <worker>", "tail logs of task tsk_...", "what's the status of <task>", "show me errors from <worker>", "fetch outputs from <worker>".
+description: Use when sending a command to a specific dragoon-worker via the controller (ctl) - login, submit, tail, cancel, pull artifacts, drain the message inbox. Triggers on "run X on lab-w1", "submit a job to <worker>", "tail logs of task tsk_...", "what's the status of <task>", "show me errors from <worker>", "fetch outputs from <worker>".
 ---
 
 # Send a command via remote-executor ctl
@@ -48,7 +48,7 @@ pipe them. The session is saved to `~/.config/remote-executor/session.json`
 
 **Interactive (a human is at the keyboard):**
 ```bash
-re-ctl login \
+dragoon-ctl login \
     --server   <SERVER_URL> \
     --username <USERNAME> \
     --ssh-key  <SSH_KEY_PATH>
@@ -60,14 +60,14 @@ re-ctl login \
 # any TOTP generator works (oathtool, 1Password CLI, pyotp). Example:
 TOTP=$(oathtool --base32 --totp "$TOTP_SECRET")
 printf '%s\n%s\n' "$PASSWORD" "$TOTP" | \
-    re-ctl login \
+    dragoon-ctl login \
         --server <SERVER_URL> --username <USERNAME> \
         --ssh-key <SSH_KEY_PATH>
 ```
 
 A successful login prints `logged in as <name> until <ts>`. Verify:
 ```bash
-re-ctl worker list
+dragoon-ctl worker list
 ```
 
 > The session token is persisted with the SSH key path; **subsequent
@@ -77,7 +77,7 @@ re-ctl worker list
 
 The shape:
 ```bash
-TID=$(re-ctl submit <WORKER_NAME> \
+TID=$(dragoon-ctl submit <WORKER_NAME> \
     -c "<COMMAND_OR_SHELL_LINE>" \
     --collect "<GLOB1>,<GLOB2>" \
     --timeout <SECONDS> \
@@ -88,15 +88,15 @@ echo "task_id=$TID"
 Real examples:
 ```bash
 # (a) one-liner with no artifact collection
-TID=$(re-ctl submit lab-w1 -c "uname -a && nvidia-smi -L")
+TID=$(dragoon-ctl submit lab-w1 -c "uname -a && nvidia-smi -L")
 
 # (b) a multi-line script from a file
-TID=$(re-ctl submit lab-w1 -f ./train.sh \
+TID=$(dragoon-ctl submit lab-w1 -f ./train.sh \
         --collect "checkpoints/*.pt,results/*.json" \
         --timeout 7200)
 
 # (c) inline shell with output collection
-TID=$(re-ctl submit lab-w1 \
+TID=$(dragoon-ctl submit lab-w1 \
     -c "mkdir -p out && python -c 'open(\"out/hi.txt\",\"w\").write(\"hi\")'" \
     --collect "out/*.txt")
 ```
@@ -110,20 +110,20 @@ TID=$(re-ctl submit lab-w1 \
 
 **Stream stdout in real time:**
 ```bash
-re-ctl tail "$TID" --stream stdout
+dragoon-ctl tail "$TID" --stream stdout
 # Ctrl-C when you've seen enough; the task keeps running.
 ```
 
 **Get a structured snapshot:**
 ```bash
-re-ctl status "$TID"
+dragoon-ctl status "$TID"
 # JSON: state, exit_code, final_pwd, artifacts, error, worker_seq, ...
 ```
 
 **Wait for terminal:**
 ```bash
 for _ in $(seq 1 600); do
-    s=$(re-ctl status "$TID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+    s=$(dragoon-ctl status "$TID" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
     case "$s" in COMPLETED|FAILED|CANCELLED|TIMEOUT) break ;; esac
     sleep 1
 done
@@ -132,12 +132,12 @@ echo "final: $s"
 
 **Cancel a stuck task (SIGTERM → 10 s grace → SIGKILL):**
 ```bash
-re-ctl cancel "$TID"
+dragoon-ctl cancel "$TID"
 ```
 
 **Download every artifact the task collected:**
 ```bash
-re-ctl pull "$TID" --out ./downloads/
+dragoon-ctl pull "$TID" --out ./downloads/
 ```
 
 ## Step 4 — Drain errors / state-change messages
@@ -148,17 +148,17 @@ instead of polling status when you have many tasks running.
 
 **One-shot (read everything new, then mark read):**
 ```bash
-re-ctl events
+dragoon-ctl events
 ```
 
 **Long-poll forever (good for an agent watch loop):**
 ```bash
-re-ctl events --watch
+dragoon-ctl events --watch
 ```
 
 **Read but don't ack** (useful when reviewing the same set twice):
 ```bash
-re-ctl events --no-ack --all
+dragoon-ctl events --no-ack --all
 ```
 
 Each line carries: id, timestamp, kind (`task_state` | `worker_error`),
@@ -182,9 +182,9 @@ Submit the same job to many workers and follow them via the inbox:
 WORKERS=(lab-w1 lab-w2 lab-w3)
 declare -A TIDS
 for w in "${WORKERS[@]}"; do
-    TIDS[$w]=$(re-ctl submit "$w" -c "uptime; nvidia-smi" --collect "")
+    TIDS[$w]=$(dragoon-ctl submit "$w" -c "uptime; nvidia-smi" --collect "")
 done
-re-ctl events --watch    # one stream of ordered terminal events
+dragoon-ctl events --watch    # one stream of ordered terminal events
 ```
 
 When a `task_state` arrives, look up which worker it belongs to in
@@ -194,15 +194,15 @@ When a `task_state` arrives, look up which worker it belongs to in
 
 Pull files from a worker without running anything:
 ```bash
-TID=$(re-ctl fetch lab-w1 --path /var/log --glob "syslog*")
+TID=$(dragoon-ctl fetch lab-w1 --path /var/log --glob "syslog*")
 # wait until COMPLETED, then:
-re-ctl pull "$TID" --out ./from-lab-w1/
+dragoon-ctl pull "$TID" --out ./from-lab-w1/
 ```
 
 ## Logout / clean up
 
 ```bash
-re-ctl logout       # revokes the session server-side and clears local session.json
+dragoon-ctl logout       # revokes the session server-side and clears local session.json
 ```
 
 ## Troubleshooting

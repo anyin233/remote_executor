@@ -1,0 +1,46 @@
+[package]
+name = "dragoon-proto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Wire-protocol primitives for the dragoon remote-executor: SSH-wire signing, canonical request/task bytes, fingerprints, DTOs."
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Pull in ssh-key for KeyFileSigner (OpenSSH private-key parsing).
+signer-keyfile = ["dep:ssh-key"]
+# AgentSigner uses only std::os::unix::net — no tokio runtime required.
+# The feature flag stays so the worker (which never signs) doesn't ship
+# the agent module at all.
+signer-agent = []
+# No-op convenience flag: marks consumers that need verification only.
+verify = []
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+ed25519-dalek = { workspace = true }
+rsa = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+
+# Optional, gated by features
+ssh-key = { workspace = true, optional = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+rand = { workspace = true }
+tempfile = { workspace = true }

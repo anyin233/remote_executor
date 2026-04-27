@@ -20,9 +20,9 @@ enum Cmd {
         #[arg(long)]
         triple: Option<String>,
     },
-    /// Build re-worker for every supported triple into ./dist.
+    /// Build dragoon-worker for every supported triple into ./dist.
     ReleaseAllTriples,
-    /// Detect the remote host's arch over SSH, build re-worker for it,
+    /// Detect the remote host's arch over SSH, build dragoon-worker for it,
     /// scp the binary and run --version.
     DeployWorker {
         /// Target host in `user@host` form.
@@ -32,7 +32,7 @@ enum Cmd {
         #[arg(long)]
         triple: Option<String>,
         /// Where to install the binary on the remote host.
-        #[arg(long, default_value = "/usr/local/bin/re-worker")]
+        #[arg(long, default_value = "/usr/local/bin/dragoon-worker")]
         install_path: String,
         /// Use sudo when installing.
         #[arg(long)]
@@ -134,11 +134,11 @@ fn build_worker(triple: &str) -> Result<PathBuf> {
     if !have_target {
         run(Command::new("rustup").args(["target", "add", triple]))?;
     }
-    println!("building re-worker for {triple}…");
+    println!("building dragoon-worker for {triple}…");
     run(Command::new("cargo")
         .current_dir(&root)
-        .args(["build", "--release", "-p", "re-worker", "--target", triple]))?;
-    let bin = root.join("target").join(triple).join("release").join("re-worker");
+        .args(["build", "--release", "-p", "dragoon-worker", "--target", triple]))?;
+    let bin = root.join("target").join(triple).join("release").join("dragoon-worker");
     if !bin.exists() {
         bail!("expected binary at {} after cargo build", bin.display());
     }
@@ -151,7 +151,7 @@ fn release_all() -> Result<()> {
     std::fs::create_dir_all(&dist)?;
     for triple in SUPPORTED_TRIPLES {
         let bin = build_worker(triple)?;
-        let dest = dist.join(format!("re-worker-{triple}"));
+        let dest = dist.join(format!("dragoon-worker-{triple}"));
         std::fs::copy(&bin, &dest)?;
         println!("  -> {}", dest.display());
     }
@@ -165,7 +165,7 @@ fn deploy_worker(host: &str, triple_override: Option<String>, install_path: &str
     };
     println!("target triple: {triple}");
     let bin = build_worker(&triple)?;
-    let staging = format!("/tmp/re-worker.new.{}", std::process::id());
+    let staging = format!("/tmp/dragoon-worker.new.{}", std::process::id());
     println!("scp -> {host}:{staging}");
     run(Command::new("scp")
         .arg(&bin)

@@ -1,0 +1,27 @@
+[package]
+name = "dragoon-testkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Dev-only fixtures + integration-test harness for the dragoon remote-executor."
+
+[lints]
+workspace = true
+
+[dependencies]
+dragoon-proto = { path = "../dragoon-proto", version = "0.1", features = ["signer-keyfile", "verify"] }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+anyhow = { workspace = true }
+ed25519-dalek = { workspace = true }
+ssh-key = { workspace = true }

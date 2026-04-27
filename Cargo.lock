@@ -637,6 +637,132 @@ dependencies = [
 ]
 
 [[package]]
+name = "dragoon-ctl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "bytes",
+ "chrono",
+ "clap",
+ "dragoon-proto",
+ "dragoon-testkit",
+ "ed25519-dalek",
+ "hex",
+ "rand 0.8.6",
+ "reqwest",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ssh-key",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
+name = "dragoon-proto"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "chrono",
+ "ed25519-dalek",
+ "hex",
+ "insta",
+ "rand 0.8.6",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ssh-key",
+ "tempfile",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "dragoon-server"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "axum",
+ "axum-server",
+ "base64",
+ "chrono",
+ "clap",
+ "dragoon-proto",
+ "dragoon-testkit",
+ "ed25519-dalek",
+ "hex",
+ "http-body-util",
+ "rand 0.8.6",
+ "reqwest",
+ "rpassword",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tokio",
+ "toml",
+ "totp-rs",
+ "tower",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "walkdir",
+]
+
+[[package]]
+name = "dragoon-testkit"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "dragoon-proto",
+ "ed25519-dalek",
+ "hex",
+ "serde",
+ "serde_json",
+ "ssh-key",
+]
+
+[[package]]
+name = "dragoon-worker"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "chrono",
+ "clap",
+ "dragoon-proto",
+ "dragoon-testkit",
+ "ed25519-dalek",
+ "globset",
+ "hex",
+ "nix",
+ "rand 0.8.6",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "walkdir",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1901,132 +2027,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76afc826de14238e6e8c374ddcc1fa19e374fd8dd986b0d2af0d02377261d83c"
 dependencies = [
  "getrandom 0.3.4",
-]
-
-[[package]]
-name = "re-ctl"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "bytes",
- "chrono",
- "clap",
- "ed25519-dalek",
- "hex",
- "rand 0.8.6",
- "re-proto",
- "re-testkit",
- "reqwest",
- "rpassword",
- "serde",
- "serde_json",
- "sha2",
- "ssh-key",
- "tempfile",
- "thiserror 1.0.69",
- "tokio",
- "toml",
- "tracing",
- "tracing-subscriber",
- "url",
-]
-
-[[package]]
-name = "re-proto"
-version = "0.1.0"
-dependencies = [
- "base64",
- "chrono",
- "ed25519-dalek",
- "hex",
- "insta",
- "rand 0.8.6",
- "rsa",
- "serde",
- "serde_json",
- "sha2",
- "ssh-key",
- "tempfile",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "re-server"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "argon2",
- "axum",
- "axum-server",
- "base64",
- "chrono",
- "clap",
- "ed25519-dalek",
- "hex",
- "http-body-util",
- "rand 0.8.6",
- "re-proto",
- "re-testkit",
- "reqwest",
- "rpassword",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 1.0.69",
- "tokio",
- "toml",
- "totp-rs",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "url",
- "walkdir",
-]
-
-[[package]]
-name = "re-testkit"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "ed25519-dalek",
- "hex",
- "re-proto",
- "serde",
- "serde_json",
- "ssh-key",
-]
-
-[[package]]
-name = "re-worker"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "chrono",
- "clap",
- "ed25519-dalek",
- "globset",
- "hex",
- "nix",
- "rand 0.8.6",
- "re-proto",
- "re-testkit",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror 1.0.69",
- "tokio",
- "toml",
- "tracing",
- "tracing-subscriber",
- "walkdir",
 ]
 
 [[package]]

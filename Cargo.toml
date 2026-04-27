@@ -1,18 +1,18 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/re-proto",
-    "crates/re-server",
-    "crates/re-worker",
-    "crates/re-ctl",
-    "crates/re-testkit",
+    "crates/dragoon-proto",
+    "crates/dragoon-server",
+    "crates/dragoon-worker",
+    "crates/dragoon-ctl",
+    "crates/dragoon-testkit",
     "xtask",
 ]
 default-members = [
-    "crates/re-proto",
-    "crates/re-server",
-    "crates/re-worker",
-    "crates/re-ctl",
+    "crates/dragoon-proto",
+    "crates/dragoon-server",
+    "crates/dragoon-worker",
+    "crates/dragoon-ctl",
 ]
 
 [workspace.package]
@@ -21,7 +21,12 @@ edition = "2021"
 rust-version = "1.83"
 license = "MIT OR Apache-2.0"
 authors = ["cydia2001 <cydia2001@duck.com>"]
-publish = false
+homepage = "https://github.com/cydia2001/dragoon"
+repository = "https://github.com/cydia2001/dragoon"
+documentation = "https://docs.rs/dragoon-proto"
+readme = "README.md"
+keywords = ["remote", "executor", "ssh", "axum", "automation"]
+categories = ["command-line-utilities", "network-programming"]
 
 [workspace.lints.rust]
 unsafe_code = "deny"
