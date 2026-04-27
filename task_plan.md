@@ -4,17 +4,17 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 1
+Phase 2
 
 ## Phases
 
 ### Phase 1: 项目骨架 + 依赖
-- [ ] uv init 项目，配置 pyproject.toml
-- [ ] 创建 src/remote_executor 子包骨架（server/worker/ctl/shared）
-- [ ] 配置 pytest, ruff
-- [ ] 添加 .gitignore
-- [ ] 提交：chore: init project skeleton with uv
-- **Status:** in_progress
+- [x] uv init 项目，配置 pyproject.toml
+- [x] 创建 src/remote_executor 子包骨架（server/worker/ctl/shared）
+- [x] 配置 pytest, ruff
+- [x] 添加 .gitignore
+- [x] 提交：chore: init project skeleton with uv
+- **Status:** complete
 
 ### Phase 2: shared 模型 + 协议常量（TDD）
 - [ ] tests: pydantic 模型 round-trip（Task, TaskState, Limits, Artifact, LogChunk, WorkerHeartbeat 等）
