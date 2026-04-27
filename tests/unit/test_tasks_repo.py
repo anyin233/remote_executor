@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -83,7 +83,7 @@ class TestRepoCRUD:
         )
         assert tasks_repo.next_queued_for_worker(conn, "w1").task_id == a.task_id
         # advance state
-        tasks_repo.transition(conn, "a", TaskState.RUNNING, started_at=datetime.now(timezone.utc))
+        tasks_repo.transition(conn, "a", TaskState.RUNNING, started_at=datetime.now(UTC))
         assert tasks_repo.next_queued_for_worker(conn, "w1") is None
 
     def test_transition_invalid_raises(self, conn) -> None:
@@ -125,7 +125,7 @@ class TestRepoCRUD:
             collect=[],
             limits=TaskLimits(),
         )
-        tasks_repo.transition(conn, "x", TaskState.RUNNING, started_at=datetime.now(timezone.utc))
+        tasks_repo.transition(conn, "x", TaskState.RUNNING, started_at=datetime.now(UTC))
         t = tasks_repo.request_cancel(conn, "x")
         assert t.state == TaskState.CANCELLING
         assert tasks_repo.consume_cancel_signal(conn, "x") is True

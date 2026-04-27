@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
@@ -61,7 +61,7 @@ def poll(req: WorkerPollRequest, w: WorkerDep, conn: DBDep) -> WorkerPollRespons
     nxt = tasks_repo.next_queued_for_worker(conn, w.name)
     if nxt is None:
         return WorkerPollResponse(task=None, cancel_task_id=None)
-    started = datetime.now(timezone.utc)
+    started = datetime.now(UTC)
     t = tasks_repo.transition(conn, nxt.task_id, TaskState.RUNNING, started_at=started)
     return WorkerPollResponse(task=t, cancel_task_id=None)
 
@@ -88,7 +88,7 @@ def finish_task(req: WorkerFinish, w: WorkerDep, conn: DBDep) -> dict:
         raise HTTPException(status_code=403, detail="task not owned by worker")
 
     # Resolve final state.
-    finished = datetime.now(timezone.utc)
+    finished = datetime.now(UTC)
     if req.error == "timeout":
         new_state = TaskState.TIMEOUT
     elif tasks_repo.consume_cancel_signal(conn, req.task_id):

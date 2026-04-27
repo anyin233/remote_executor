@@ -6,7 +6,7 @@ import hashlib
 import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 
 class InvalidRegisterCode(Exception):
@@ -24,7 +24,7 @@ class Worker:
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _hash(s: str) -> str:
@@ -36,7 +36,7 @@ def create_or_replace_register_code(
 ) -> str:
     code = secrets.token_urlsafe(16)
     h = _hash(code)
-    expires = (datetime.now(timezone.utc) + timedelta(seconds=ttl_sec)).isoformat().replace(
+    expires = (datetime.now(UTC) + timedelta(seconds=ttl_sec)).isoformat().replace(
         "+00:00", "Z"
     )
     row = conn.execute("SELECT id FROM workers WHERE name=?", (name,)).fetchone()
@@ -71,7 +71,7 @@ def finalize_register(
     if row["register_code_hash"] != _hash(register_code):
         raise InvalidRegisterCode("bad register code")
     expires_at = datetime.fromisoformat(row["register_code_expires"].replace("Z", "+00:00"))
-    if expires_at <= datetime.now(timezone.utc):
+    if expires_at <= datetime.now(UTC):
         raise InvalidRegisterCode("register code expired")
 
     # Generate persistent worker token; clear register-code fields.

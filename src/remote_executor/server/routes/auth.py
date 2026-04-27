@@ -12,7 +12,8 @@ from ...shared.models import (
     AuthLoginRequest,
     AuthLoginResponse,
 )
-from .. import audit, auth as authmod, users_repo
+from .. import audit, users_repo
+from .. import auth as authmod
 from ..app import DBDep, SettingsDep, SignedUserDep
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -60,8 +61,8 @@ def login(req: AuthLoginRequest, conn: DBDep, settings: SettingsDep) -> AuthLogi
             signature_wire=sig_wire,
             message=req.challenge.encode("utf-8"),
         )
-    except (signing.SignatureVerifyError, signing.UnsupportedKeyAlgorithm, ValueError):
-        raise fail("bad_sig")
+    except (signing.SignatureVerifyError, signing.UnsupportedKeyAlgorithm, ValueError) as e:
+        raise fail("bad_sig") from e
 
     from datetime import timedelta
 

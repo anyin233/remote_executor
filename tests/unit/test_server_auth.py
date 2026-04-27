@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import secrets
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pyotp
@@ -105,7 +105,7 @@ class TestSessionToken:
         assert sess is not None
         assert sess.user_id == uid
         assert sess.fingerprint == "SHA256:fp"
-        assert sess.expires_at > datetime.now(timezone.utc)
+        assert sess.expires_at > datetime.now(UTC)
 
     def test_revoke_session(self, conn) -> None:
         cur = conn.execute(

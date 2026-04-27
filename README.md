@@ -1,0 +1,71 @@
+# remote-executor
+
+A public-relay command executor for long-running experiments. The model is
+**ctl → server → worker(s)** over HTTPS: every component connects out, so no
+NAT/firewall holes are needed on the worker boxes.
+
+See [docs/plans/2026-04-27-remote-executor-design.md](docs/plans/2026-04-27-remote-executor-design.md)
+for the full design (auth model, protocol, state machine, etc.).
+
+## Install (development)
+
+```bash
+uv sync --extra dev
+uv run pytest          # runs the full unit + e2e suite (~155 tests)
+uv run remote-executor --help
+```
+
+## Quick start (local, no TLS)
+
+```bash
+DATA=/tmp/re-demo
+remote-executor server user create --name alice --data-dir $DATA
+remote-executor server user pubkey add --user alice --pub ~/.ssh/id_ed25519.pub --data-dir $DATA
+CODE=$(remote-executor server token issue --worker lab-w1 --data-dir $DATA | awk '{print $NF}')
+remote-executor server run --bind 127.0.0.1:8000 --config /dev/null
+
+# in another shell, on the worker box:
+mkdir -p ~/exp1
+remote-executor worker init --server http://127.0.0.1:8000 --code "$CODE" --name lab-w1 --workdir ~/exp1
+remote-executor worker run --name lab-w1
+
+# in another shell, on your laptop:
+remote-executor ctl login --server http://127.0.0.1:8000 --username alice
+remote-executor ctl worker list
+TID=$(remote-executor ctl submit lab-w1 -c "echo hello && hostname")
+remote-executor ctl tail "$TID"
+remote-executor ctl status "$TID"
+```
+
+## Layout
+
+```
+src/remote_executor/
+├── cli.py           # top-level typer entry
+├── server/          # FastAPI app + sqlite + auth + storage + audit
+├── worker/          # main loop, executor (PG + SIGTERM/SIGKILL),
+│                    # collector, pwd persistence
+├── ctl/             # CtlClient, KeyFileSigner / AgentSigner, CLI
+└── shared/          # pydantic models, canonical signing, TOFU
+```
+
+## Authentication summary
+
+Every ctl→server business request must carry **all** of:
+
+- `Authorization: Bearer <session_token>`
+- `X-RE-Timestamp` (±60 s window)
+- `X-RE-Nonce` (5-min one-shot)
+- `X-RE-Key-Fingerprint` (must match the session-bound fp)
+- `X-RE-Signature` (SSH-wire ed25519 / rsa-sha2-512 signature over the
+  canonical request bytes)
+
+The four headers are produced by either ``KeyFileSigner`` (loaded private key)
+or ``AgentSigner`` (talks to ``SSH_AUTH_SOCK`` — the recommended path).
+
+## Tests
+
+- `tests/unit/`   — 152 unit + integration tests (FastAPI TestClient)
+- `tests/e2e/`    — full-process: real uvicorn + worker subprocess + ctl
+
+Run only the e2e suite with ``uv run pytest tests/e2e``.

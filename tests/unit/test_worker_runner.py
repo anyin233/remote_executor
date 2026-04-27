@@ -4,20 +4,15 @@ from __future__ import annotations
 
 import base64
 import time
-from pathlib import Path
-
-import pytest
 
 from remote_executor.shared.models import (
-    Artifact,
-    LogStream,
+    LogChunk,
+    WorkerFinish,
     WorkerInitRequest,
     WorkerInitResponse,
     WorkerPollRequest,
     WorkerPollResponse,
     WorkerStatus,
-    WorkerFinish,
-    LogChunk,
 )
 from remote_executor.worker.config import WorkerConfig
 from remote_executor.worker.runner import WorkerRunner
@@ -163,7 +158,7 @@ def test_runner_persists_pwd_across_tasks(client, user, worker_token, tmp_path) 
     runner = WorkerRunner(cfg, _ClientAdapter(client, token))
 
     # Task 1: cd sub
-    r = _signed_submit(
+    _signed_submit(
         client,
         user,
         {
@@ -248,6 +243,7 @@ def test_runner_collects_artifacts(client, user, worker_token, tmp_path) -> None
 
 def test_runner_cancel_during_execution(client, user, worker_token, tmp_path) -> None:
     import threading
+
     from tests.unit.conftest import signed_request  # type: ignore[import-not-found]
 
     name, token = worker_token

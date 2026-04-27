@@ -7,9 +7,9 @@ return ``Row`` objects (dict-style access). Foreign keys are enforced.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
 
 SCHEMA_VERSION = 1
 

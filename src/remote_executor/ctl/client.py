@@ -186,7 +186,7 @@ class CtlClient:
         if self._owns_http:
             self._http.close()
 
-    def __enter__(self) -> "CtlClient":
+    def __enter__(self) -> CtlClient:
         return self
 
     def __exit__(self, *exc) -> None:

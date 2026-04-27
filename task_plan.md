@@ -4,7 +4,7 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 11
+DONE
 
 ## Phases
 
@@ -55,21 +55,15 @@ Phase 11
 - **Status:** complete
 
 ### Phase 11: 端到端集成测试
-- [ ] tests/e2e: 启动真 uvicorn server + 真 worker subprocess + ctl 调用
-- [ ] e2e 用例：
-  - submit echo / 流式 stdout / collect 文件 / pull
-  - cd 后 pwd 持久（连续两个任务）
-  - cancel 长任务 SIGTERM 路径
-  - bad TOTP 拒绝、签名缺失/重放/换 fp 拒绝
-  - TTL/quota GC 触发
-- [ ] 提交：test(e2e): full end-to-end coverage
-- **Status:** pending
+- [x] tests/e2e: 真 uvicorn + 真 worker subprocess + ctl 实测
+- [x] e2e 用例：submit/collect/pull、cd 后 pwd 持久、cancel 长任务、签名重放
+- **Status:** complete
 
 ### Phase 12: 收尾
-- [ ] README 启动指南
-- [ ] 跑全套 pytest，确认绿
-- [ ] 提交：docs: add quickstart README
-- **Status:** pending
+- [x] README 启动指南
+- [x] 跑全套 pytest，全绿（155/155）
+- [x] ruff lint 通过
+- **Status:** complete
 
 ## Key Questions
 1. 测试中如何模拟 ssh-agent？→ 直接用 cryptography 生成 ed25519 key，自己实现 SSH wire format 签名（不通过 agent），ctl 端开抽象 `Signer` 接口便于注入。

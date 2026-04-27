@@ -35,7 +35,7 @@ def test_marker_only_at_end_not_middle() -> None:
 
 
 def test_marker_with_multibyte_path() -> None:
-    out = "echo\n__RE_PWD__:/tmp/数据/exp\n".encode("utf-8")
+    out = "echo\n__RE_PWD__:/tmp/数据/exp\n".encode()
     pwd, stripped = pwd_state.extract_pwd_marker(out)
     assert pwd == "/tmp/数据/exp"
     assert stripped == b"echo\n"

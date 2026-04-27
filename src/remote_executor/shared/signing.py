@@ -20,7 +20,6 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey, RSAPubli
 
 from . import constants
 
-
 # --------------------------------------------------------------------------
 # Errors
 # --------------------------------------------------------------------------

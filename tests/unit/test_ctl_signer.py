@@ -79,7 +79,7 @@ class _FakeAgent:
             while not self._stop.is_set():
                 try:
                     conn, _ = srv.accept()
-                except socket.timeout:
+                except TimeoutError:
                     continue
                 with conn:
                     try:

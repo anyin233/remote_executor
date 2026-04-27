@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -17,7 +17,7 @@ def log(
     key_fingerprint: str | None = None,
     metadata: dict[str, Any] | None = None,
 ) -> None:
-    ts = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    ts = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     conn.execute(
         "INSERT INTO audit_log (ts, actor, action, target, key_fingerprint, metadata_json)"
         " VALUES (?,?,?,?,?,?)",

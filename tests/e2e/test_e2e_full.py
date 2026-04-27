@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from remote_executor.ctl.client import CtlClient
 from remote_executor.ctl.signer import KeyFileSigner
-from remote_executor.server import db, users_repo, workers_repo
+from remote_executor.server import users_repo, workers_repo
 from remote_executor.server.app import create_app
 from remote_executor.server.settings import Settings
 from remote_executor.shared.models import TaskKind, TaskLimits

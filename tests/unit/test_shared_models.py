@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -31,7 +31,7 @@ from remote_executor.shared.models import (
 
 
 def _fixed_dt() -> datetime:
-    return datetime(2026, 4, 27, 10, 0, 0, tzinfo=timezone.utc)
+    return datetime(2026, 4, 27, 10, 0, 0, tzinfo=UTC)
 
 
 class TestTaskLimits:

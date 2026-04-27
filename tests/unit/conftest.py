@@ -20,7 +20,6 @@ from remote_executor.server.app import create_app
 from remote_executor.server.settings import Settings
 from remote_executor.shared import signing
 
-
 # --------------------------------------------------------------------------
 # Test signer (avoid ssh-agent in tests)
 # --------------------------------------------------------------------------
@@ -34,7 +33,7 @@ class TestSigner:
     pub_blob: bytes
 
     @classmethod
-    def generate(cls) -> "TestSigner":
+    def generate(cls) -> TestSigner:
         priv = Ed25519PrivateKey.generate()
         pub = priv.public_key()
         text = pub.public_bytes(

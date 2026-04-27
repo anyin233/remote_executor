@@ -52,13 +52,13 @@ class KeyFileSigner:
     pubkey_blob: bytes
 
     @classmethod
-    def from_openssh_file(cls, path: Path, *, password: bytes | None = None) -> "KeyFileSigner":
+    def from_openssh_file(cls, path: Path, *, password: bytes | None = None) -> KeyFileSigner:
         data = Path(path).read_bytes()
         key = serialization.load_ssh_private_key(data, password=password)
         return cls.from_key(key)
 
     @classmethod
-    def from_key(cls, key: Ed25519PrivateKey | RSAPrivateKey) -> "KeyFileSigner":
+    def from_key(cls, key: Ed25519PrivateKey | RSAPrivateKey) -> KeyFileSigner:
         pub = key.public_key()
         if not isinstance(pub, (Ed25519PublicKey, RSAPublicKey)):
             raise ValueError("only ed25519 / rsa keys are supported")
@@ -147,7 +147,7 @@ class AgentSigner:
     sock_path: str
 
     @classmethod
-    def from_env(cls, *, fingerprint: str | None = None, sock_path: str | None = None) -> "AgentSigner":
+    def from_env(cls, *, fingerprint: str | None = None, sock_path: str | None = None) -> AgentSigner:
         sp = sock_path or os.environ.get("SSH_AUTH_SOCK")
         if not sp:
             raise RuntimeError("SSH_AUTH_SOCK is not set")
