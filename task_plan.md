@@ -1,93 +1,91 @@
-# Task Plan: Remote Executor 实现
+# Task Plan: Rust rewrite of remote-executor
+
+Plan file: `/home/yanweiye/.claude/plans/rust-agent-calm-flamingo.md`
 
 ## Goal
-按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
+
+Rewrite the Python toolkit (now under `/python/`) in Rust as three
+binaries — `re-server`, `re-worker`, `re-ctl` — keeping the wire
+protocol byte-for-byte stable so a Python ↔ Rust rolling migration is
+possible. Worker binaries are cross-compiled on demand for the target's
+detected `uname -sm`.
 
 ## Current Phase
-DONE
+Phase 0
 
 ## Phases
 
-### Phase 1: 项目骨架 + 依赖
-- [x] uv init 项目，配置 pyproject.toml
-- [x] 创建 src/remote_executor 子包骨架（server/worker/ctl/shared）
-- [x] 配置 pytest, ruff
-- [x] 添加 .gitignore
-- [x] 提交：chore: init project skeleton with uv
+### Phase 0 — Workspace skeleton
+- [x] Move Python tree to `/python/`
+- [x] `Cargo.toml` workspace + `rust-toolchain.toml` + `.cargo/config.toml`
+- [x] Crate skeletons: `re-proto`, `re-server`, `re-worker`, `re-ctl`, `re-testkit`, `xtask`
+- [x] `.gitignore` covers Cargo + legacy Python artefacts
+- [x] `cargo build --workspace` green, `cargo clippy --workspace -- -D warnings` clean
+- [x] Atomic commit
 - **Status:** complete
 
-### Phase 2: shared 模型 + 协议常量（TDD）
-- [x] tests: pydantic 模型 round-trip
-- [x] 实现 shared/models.py + constants.py
-- [x] 提交
-- **Status:** complete
+### Phase 1 — `re-proto`: constants + SSH wire + canonical request + fingerprint
+- **Status:** pending
 
-### Phase 3: server DB schema + 迁移（TDD）
-- [x] tests + 实现 + 提交
-- **Status:** complete
+### Phase 2 — `re-proto`: canonical task bytes (TASK-V1) byte-exact vs Python
+- **Status:** pending
 
-### Phase 4: server 认证子系统（TDD）
-- [x] tests + 实现 + 提交
-- **Status:** complete
+### Phase 3 — `re-proto`: pubkey parse, KeyFileSigner, AgentSigner, sign/verify task
+- **Status:** pending
 
-### Phase 5: server FastAPI 路由（TDD）
-- [x] 实现 + 集成测试 + 提交
-- **Status:** complete
+### Phase 4 — `re-proto`: model DTOs (Task, SignedTask, …) JSON parity
+- **Status:** pending
 
-### Phase 6: server 任务状态机 + blob 存储（TDD）
-- [x] 状态机 + storage 已随 Phase 5 实现并测试
-- **Status:** complete (folded into Phase 5)
+### Phase 5 — `re-server`: rusqlite + schema v3 + repos
+- **Status:** pending
 
-### Phase 7: server 审计日志（TDD）
-- [x] audit module + login/submit/cancel/signed_request 钩入完成
-- **Status:** complete (folded into Phase 5)
+### Phase 6 — `re-server`: auth pipeline + `/v1/auth/*` (Rust ctl ↔ Python server smoke)
+- **Status:** pending
 
-### Phase 8: worker 主循环（TDD）
-- [x] 全部完成 + 提交
-- **Status:** complete
+### Phase 7 — `re-server`: `/v1/tasks/*`, `/v1/workers/*`, `/v1/worker/*`
+- **Status:** pending
 
-### Phase 9: ctl 客户端（TDD）
-- [x] 完成 + 提交
-- **Status:** complete
+### Phase 8 — `re-server`: `/v1/messages/*` + admin clap subcommands
+- **Status:** pending
 
-### Phase 10: 顶层 CLI 入口
-- [x] 完成 + 提交
-- **Status:** complete
+### Phase 9 — `re-worker`: executor + collector + pwd_state + runner
+- **Status:** pending
 
-### Phase 11: 端到端集成测试
-- [x] tests/e2e: 真 uvicorn + 真 worker subprocess + ctl 实测
-- [x] e2e 用例：submit/collect/pull、cd 后 pwd 持久、cancel 长任务、签名重放
-- **Status:** complete
+### Phase 10 — `re-ctl`: signer wrapper + reqwest client + clap subcommands
+- **Status:** pending
 
-### Phase 12: 收尾
-- [x] README 启动指南
-- [x] 跑全套 pytest，全绿（155/155）
-- [x] ruff lint 通过
-- **Status:** complete
+### Phase 11 — `xtask deploy-worker` + release pipeline + skill update
+- **Status:** pending
 
-## Key Questions
-1. 测试中如何模拟 ssh-agent？→ 直接用 cryptography 生成 ed25519 key，自己实现 SSH wire format 签名（不通过 agent），ctl 端开抽象 `Signer` 接口便于注入。
-2. e2e 是否使用 LE TLS？→ 使用自签证书 + TOFU，避免外部依赖。
-3. SQLite 并发？→ WAL + 短事务，单进程 uvicorn 即可，先不做异步连接池。
-4. ssh 签名 namespace？→ 使用 SSH SIG protocol（"file" namespace 或自定义 "remote-executor"），便于复现。决定用 SSHSIG with namespace="remote-executor".
+### Phase 12 — Cutover: remove `/python/`, drop Python from CI
+- **Status:** pending
 
-## Decisions Made
-| Decision | Rationale |
-|----------|-----------|
-| 用 stdlib sqlite3，不引入 SQLAlchemy | 单文件 SQLite 写入路径少；schema 简单；少一层抽象易调试。|
-| ctl signer 抽象成接口 | 测试时注入内存 signer；生产用 ssh-agent；解耦 |
-| canonical string 严格按设计文档 | 与文档一致，避免实现漂移 |
-| SSHSIG namespace "remote-executor@v1" | 与 git/openssh 习惯一致，避免明文裸签 |
-| typer 作为 CLI 框架 | 类型友好，子命令树清晰 |
-| 不在提交信息中加任何 AI 共著者 | 用户明确要求 |
+## Key invariants (frozen)
+
+1. Canonical request: `RE-V1\n<METHOD>\n<PATH+QUERY>\n<TS>\n<NONCE>\n<BODY-SHA256 or 64 zeros>\n`
+2. Canonical task: `TASK-V1\n` + JSON `sort_keys=True separators=(",",":")`
+3. SSH-wire signature: `string("ssh-ed25519") || string(raw_sig)` then base64
+4. Fingerprint: `SHA256:<base64-no-pad>(SHA256(pubkey_blob))`
+5. ISO 8601 UTC with `Z` suffix
+6. PWD marker: `__RE_PWD__:<path>\n` only counts at end (whitespace trail allowed)
+7. Task ID: `tsk_` + 16-byte url-safe base64
+
+## Decisions
+
+| Decision | Source |
+|---|---|
+| `axum` server / `reqwest` client / `rustls` TLS | plan §Crate selection |
+| `rusqlite + bundled` (no sqlx) | musl cross-compile cleanliness |
+| Argon2id pinned `m=65536, t=3, p=4` to match argon2-cffi defaults | risk §3 |
+| ssh-agent client hand-rolled with `flags=4` for rsa-sha2-512 | risk §2 |
+| Python tree retained at `/python/`, deleted at Phase 12 | user decision |
+| Targets v1: x86_64-musl, aarch64-musl, armv7-musl, mac native | user decision |
 
 ## Errors Encountered
-| Error | Attempt | Resolution |
-|-------|---------|------------|
-|       | 1       |            |
+| Error | Phase | Resolution |
+|---|---|---|
 
 ## Notes
-- 全程使用 uv（按用户全局规则 `/uv`）
-- 提交格式：semantic commit（feat/fix/docs/test/refactor/chore），不带 Co-Authored-By
-- 每完成一个 phase 必更新 progress.md 与本文件
-- 错误必记录到 Errors 表
+- Each phase ends with **green tests + atomic commit**.
+- Commit messages MUST NOT include AI co-author lines (per user directive).
+- Fixture files under `/fixtures/` are produced by `python/scripts/dump_fixtures.py` and are the source of truth for byte-level parity tests.

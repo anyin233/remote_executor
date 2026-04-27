@@ -1,0 +1,15 @@
+# Per-target linker overrides for cross-compilation.
+# Install the matching toolchain on PATH first, e.g.:
+#   apt install musl-tools                              # x86_64 musl
+#   curl -L .../aarch64-linux-musl-cross.tgz | tar xz   # aarch64 musl
+#   curl -L .../armv7-linux-musleabihf-cross.tgz ...    # armv7 musl
+# `cargo xtask doctor` checks for these and falls back to `cross` if missing.
+
+[target.x86_64-unknown-linux-musl]
+linker = "musl-gcc"
+
+[target.aarch64-unknown-linux-musl]
+linker = "aarch64-linux-musl-gcc"
+
+[target.armv7-unknown-linux-musleabihf]
+linker = "armv7-linux-musleabihf-gcc"

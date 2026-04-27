@@ -1,47 +1,43 @@
-# Findings
+# Findings — Rust rewrite
 
-## 设计文档关键约束（来自 docs/plans/2026-04-27-remote-executor-design.md）
+## Source-of-truth references
 
-### 通信
-- HTTPS + JSON
-- Worker 3s poll，无反向连接
-- ctl 业务请求**逐条 SSH 签名**（X-RE-Timestamp / Nonce / Key-Fingerprint / Signature 四头）
-- canonical string 格式严格固定（见设计文档 §7.2）
+- Plan file: `/home/yanweiye/.claude/plans/rust-agent-calm-flamingo.md`
+- Wire-format design: `docs/plans/2026-04-27-remote-executor-design.md`
+- Python implementation under `/python/src/remote_executor/` — every Rust module ports a specific Python file (mapping in plan §Critical files).
 
-### 任务模型
-- 状态机：QUEUED → RUNNING → COMPLETED/FAILED/TIMEOUT；RUNNING → CANCELLING → CANCELLED
-- pwd 持久化：包装命令打印 `__RE_PWD__:<path>`，worker 解析后持久化到 state.json
-- collect glob，未声明则不收集
-- 默认 limits：max_total_size=100MB, max_files=1000, timeout=null
+## Key invariants the Rust port must hold
 
-### 安全
-- 密码 argon2id；TOTP RFC 6238 30s/6 位；恢复码一次性
-- SSH 公钥仅接受 ssh-ed25519 / rsa-sha2-512 (≥3072 位)
-- nonce 5 分钟去重
-- 时间戳 ±60s
-- session 12h，绑定 (user_id, key_fingerprint)
-- 全部 token hash 入库
+(see `task_plan.md` §Key invariants — frozen since Python v3 schema)
 
-### 协议端点摘要
-- Worker: /v1/worker/{init, poll, log, finish, blob, fetch}
-- ctl auth: /v1/auth/{challenge, login, logout}
-- ctl 业务: /v1/workers, /v1/tasks (POST/GET), /v1/tasks/{id}/{cancel,log,artifacts/{name}}, /v1/workers/{name}/fetch
+## Crate map
 
-### 文件回收
-- TTL 默认 7d；purged 标记保留审计
-- 软配额 50GB，LRU；硬保护 5% 可用空间
+| Concern | Rust crate |
+|---|---|
+| HTTP server | axum 0.7 + tokio + tower + tower-http |
+| HTTP client | reqwest 0.12 (rustls-tls only) |
+| SQLite | rusqlite 0.32 (bundled) — sync, wrapped in `spawn_blocking` |
+| JSON canonical (sorted keys) | `BTreeMap<String, serde_json::Value>` recursively + `Serializer<_, CompactFormatter>` — never derive serde directly for canonical bytes |
+| Argon2id | argon2 0.5, params pinned `m=65536, t=3, p=4` |
+| TOTP | totp-rs (period=30, digits=6, sha1, ±1) |
+| Ed25519 | ed25519-dalek 2 |
+| RSA-SHA2-512 | rsa 0.9 + sha2 (RSA min 3072 bits enforced manually) |
+| OpenSSH key files | ssh-key 0.6 features ed25519,rsa,encryption |
+| ssh-agent protocol | hand-rolled over `tokio::net::UnixStream`, ~120 LOC, mirrors `python/.../ctl/signer.py` (op codes 11/12/13/14, RSA flag=4) |
+| Process group SIGKILL | nix (`unistd::setsid` in `Command::pre_exec`, `sys::signal::killpg`); cache pgid |
+| Glob | globset + walkdir |
 
-## 实现注意点
+## Risk hotspots (also see plan §Risk register)
 
-- canonical body hash：空 body 用 `'0' * 64`，否则 sha256 hex
-- Worker 包装 shell：`bash -c "cd '$STORED_PWD' && ( <user_payload> ); rc=$?; printf '\\n__RE_PWD__:%s\\n' \"$(pwd)\"; exit $rc"`
-- worker 失活阈值：30s 无 poll 视为离线
-- 数据库 WAL；SQLite stdlib
+1. **JSON sort_keys recursion** — Python sorts at every level; Rust must use `BTreeMap` recursively, not Rust structs. Phase 2 has the gating fixture.
+2. **ssh-agent flags=4** — old OpenSSH ignores it and returns SHA-1 sigs; reject `ssh-rsa` from RSA keys.
+3. **Argon2id parity** — pin params explicitly so fresh hashes from Rust still match the Python format.
+4. **musl + bundled sqlite + ring on aarch64** — first-build linker pain; `xtask doctor` falls back to `cross`.
+5. **PWD marker on bytes** — Linux paths are `[u8]`, not `str`; reverse byte scan in `extract_pwd_marker`.
 
-## 测试中的 SSH 签名方案
+## Cross-compile target list (v1)
 
-由于真实 ssh-agent 难在 CI 中模拟，在 ctl 侧定义 `Signer` 抽象：
-- `AgentSigner`（生产）：通过 SSH_AUTH_SOCK 协议
-- `KeySigner`（测试 + 用户允许时）：直接持有私钥（ed25519）走 SSHSIG 签名
-
-服务端只需校验签名，不关心来源。
+- `x86_64-unknown-linux-musl`
+- `aarch64-unknown-linux-musl`
+- `armv7-unknown-linux-musleabihf`
+- `x86_64-apple-darwin` / `aarch64-apple-darwin` (only on a mac builder)

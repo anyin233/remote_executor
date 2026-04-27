@@ -1,0 +1,54 @@
+[package]
+name = "re-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+description = "Execution agent: polls the server, runs shell payloads, streams logs back."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "re-worker"
+path = "src/main.rs"
+
+[dependencies]
+re-proto = { path = "../re-proto", features = ["verify"] }
+
+tokio = { workspace = true }
+reqwest = { workspace = true }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+
+clap = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+ed25519-dalek = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+chrono = { workspace = true }
+
+# Linux/macOS process group + signal management
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true }
+
+# Glob + recursive traversal for the artifact collector
+[dependencies.globset]
+workspace = true
+[dependencies.walkdir]
+workspace = true
+[dependencies.tempfile]
+workspace = true
+
+[dev-dependencies]
+re-testkit = { path = "../re-testkit" }

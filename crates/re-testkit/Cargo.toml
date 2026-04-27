@@ -1,0 +1,23 @@
+[package]
+name = "re-testkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+description = "Dev-only fixtures + harness used by integration tests across crates."
+
+[lints]
+workspace = true
+
+[dependencies]
+re-proto = { path = "../re-proto", features = ["signer-keyfile", "verify"] }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+anyhow = { workspace = true }
+ed25519-dalek = { workspace = true }
+ssh-key = { workspace = true }

@@ -1,21 +1,26 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-*.egg
-.eggs/
-build/
-dist/
-.pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
-.tox/
-.mypy_cache/
+# Cargo / Rust
+target/
+**/*.rs.bk
+# Cargo.lock IS committed for the binary workspace (reproducible builds)
+.cargo/registry/
+.cargo/git/
+.cargo/.package-cache
 
-# uv
-.venv/
-uv.lock
+# Python (legacy tree under /python/ — kept until phase 12)
+python/__pycache__/
+python/**/*.py[cod]
+python/**/*.egg-info/
+python/.eggs/
+python/build/
+python/dist/
+python/.pytest_cache/
+python/.ruff_cache/
+python/.coverage
+python/htmlcov/
+python/.tox/
+python/.mypy_cache/
+python/.venv/
+python/uv.lock
 
 # IDE
 .idea/
