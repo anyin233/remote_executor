@@ -4,7 +4,7 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 5
+Phase 8
 
 ## Phases
 
@@ -31,25 +31,16 @@ Phase 5
 - **Status:** complete
 
 ### Phase 5: server FastAPI 路由（TDD）
-- [ ] tests via TestClient: /v1/auth/{challenge,login,logout}
-- [ ] tests via TestClient: /v1/workers, /v1/tasks (POST/GET/cancel/log/artifacts)
-- [ ] tests: /v1/worker/{init,poll,log,finish,blob,fetch}
-- [ ] 实现 server/app.py + server/routes/*
-- [ ] 提交：feat(server): add http api routes
-- **Status:** pending
+- [x] 实现 + 集成测试 + 提交
+- **Status:** complete
 
 ### Phase 6: server 任务状态机 + blob 存储（TDD）
-- [ ] tests: 状态机迁移 QUEUED→RUNNING→COMPLETED/FAILED/TIMEOUT/CANCELLED
-- [ ] tests: blob 写入、按 task 组织、TTL/quota GC
-- [ ] 实现 server/storage.py + 状态机 helpers
-- [ ] 提交：feat(server): add task state machine and blob storage
-- **Status:** pending
+- [x] 状态机 + storage 已随 Phase 5 实现并测试
+- **Status:** complete (folded into Phase 5)
 
 ### Phase 7: server 审计日志（TDD）
-- [ ] tests: audit_log 写入路径覆盖（login 成功/失败、submit、cancel、签名失败原因）
-- [ ] 实现 server/audit.py + 钩入路由
-- [ ] 提交：feat(server): add audit logging
-- **Status:** pending
+- [x] audit module + login/submit/cancel/signed_request 钩入完成
+- **Status:** complete (folded into Phase 5)
 
 ### Phase 8: worker 主循环（TDD）
 - [ ] tests: pwd_state 解析 `__RE_PWD__:<path>`、剥除标记、解析失败保留旧值
