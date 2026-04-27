@@ -24,6 +24,13 @@ def create_app(settings: Settings) -> FastAPI:
     conn = db.connect(settings.db_path)
     db.bootstrap(conn)
 
+    # Ensure the server task-signing keypair exists. It survives restarts;
+    # the fingerprint is exposed to workers via the init response and pinned
+    # on the worker side after first registration.
+    from . import server_keys
+
+    server_keys.ensure(conn)
+
     app.state.settings = settings
     app.state.conn = conn
 

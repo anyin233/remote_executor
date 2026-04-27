@@ -128,7 +128,12 @@ class TestWorkerProto:
     def test_init_round_trip(self) -> None:
         req = WorkerInitRequest(register_code="abc123", name="lab")
         assert req.name == "lab"
-        resp = WorkerInitResponse(worker_token="t", worker_id=1)
+        resp = WorkerInitResponse(
+            worker_token="t",
+            worker_id=1,
+            server_pubkey_b64="abc",
+            server_key_fingerprint="SHA256:fp",
+        )
         assert WorkerInitResponse.model_validate(resp.model_dump()) == resp
 
     def test_poll_round_trip(self) -> None:

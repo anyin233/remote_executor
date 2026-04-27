@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 _SCHEMA_SQL = r"""
@@ -78,7 +78,19 @@ CREATE TABLE IF NOT EXISTS workers (
     current_task_id          TEXT,
     status                   TEXT,             -- IDLE / BUSY / OFFLINE
     created_at               TEXT NOT NULL,
-    revoked_at               TEXT
+    revoked_at               TEXT,
+    client_pubkey            BLOB              -- worker-generated SSH-wire pubkey blob
+);
+
+-- Single-row table holding the server's task-signing keypair. The private
+-- key signs every task handed to a worker; the public key is delivered to
+-- workers in their init response.
+CREATE TABLE IF NOT EXISTS server_signing_key (
+    id           INTEGER PRIMARY KEY CHECK (id = 1),
+    priv_pem     BLOB NOT NULL,
+    pub_blob     BLOB NOT NULL,
+    fingerprint  TEXT NOT NULL,
+    created_at   TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -139,16 +151,30 @@ def connect(path: Path | str) -> sqlite3.Connection:
 
 
 def bootstrap(conn: sqlite3.Connection) -> None:
-    """Create schema if not present; idempotent."""
+    """Create schema if not present and run forward migrations."""
 
     conn.executescript(_SCHEMA_SQL)
     cur = conn.execute("SELECT version FROM schema_version")
     row = cur.fetchone()
-    if row is None:
+    current = row["version"] if row else 0
+
+    if current == 0:
         conn.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
-    elif row["version"] != SCHEMA_VERSION:  # pragma: no cover -- v1 only
-        # Future migrations would go here.
-        raise RuntimeError(f"unsupported schema version {row['version']}")
+        return
+
+    if current == 1:
+        # v1 -> v2: add workers.client_pubkey + server_signing_key table.
+        # The CREATE TABLE IF NOT EXISTS above already created server_signing_key.
+        # Add the column to the existing workers table; SQLite ignores duplicates only
+        # via "IF NOT EXISTS" on tables, not columns, so guard with a try.
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(workers)")}
+        if "client_pubkey" not in cols:
+            conn.execute("ALTER TABLE workers ADD COLUMN client_pubkey BLOB")
+        conn.execute("UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
+        current = SCHEMA_VERSION
+
+    if current != SCHEMA_VERSION:  # pragma: no cover -- future versions
+        raise RuntimeError(f"unsupported schema version {current}")
 
 
 def schema_version(conn: sqlite3.Connection) -> int:

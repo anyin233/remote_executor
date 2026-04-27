@@ -20,11 +20,14 @@ The runner is single-threaded over tasks (per design "串行执行").
 
 from __future__ import annotations
 
+import base64
 import logging
 import time
 
+from ..shared import task_signing
 from ..shared.models import (
     Artifact,
+    SignedTask,
     Task,
     TaskKind,
     WorkerStatus,
@@ -42,6 +45,7 @@ class WorkerRunner:
         self.config = config
         self.client = client
         self._stop = False
+        self._server_pubkey_blob: bytes | None = None
 
     # ------------------------------------------------------------------
     # State persistence
@@ -73,7 +77,60 @@ class WorkerRunner:
         resp = self.client.poll(WorkerStatus.IDLE, current_task_id=None)
         if resp.task is None:
             return
-        self.execute_task(resp.task)
+        signed: SignedTask = resp.task
+        try:
+            self._verify_signed_task(signed)
+        except task_signing.TaskSignatureError as e:
+            log.error("rejecting task %s: %s", signed.task.task_id, e)
+            # Best-effort: try to mark the task FAILED on the server. A hostile
+            # task may not even exist server-side (e.g. someone injected a
+            # forged poll response) so finish may 404 — that's fine.
+            try:
+                self.client.finish(
+                    signed.task.task_id,
+                    exit_code=None,
+                    final_pwd=None,
+                    artifacts=[],
+                    error=f"bad_task_signature: {e}",
+                )
+            except Exception as send_exc:  # noqa: BLE001
+                log.warning(
+                    "could not report bad-signature finish for %s: %s",
+                    signed.task.task_id,
+                    send_exc,
+                )
+            return
+        self.execute_task(signed.task)
+
+    # ------------------------------------------------------------------
+    # Signature verification
+    # ------------------------------------------------------------------
+
+    def _server_pubkey(self) -> bytes:
+        """Lazy-load the server's task-signing public key from state.json."""
+        if self._server_pubkey_blob is not None:
+            return self._server_pubkey_blob
+        state = self.load_state()
+        b64 = state.get("server_pubkey_b64")
+        if not b64:
+            raise task_signing.TaskSignatureError(
+                "no server pubkey on file; re-run 'worker init' to fetch it"
+            )
+        self._server_pubkey_blob = base64.b64decode(b64)
+        return self._server_pubkey_blob
+
+    def _verify_signed_task(self, signed: SignedTask) -> None:
+        pub = self._server_pubkey()
+        # bind the task to *this* worker; refuse work signed for someone else
+        if signed.task.worker_name != self.config.name:
+            raise task_signing.TaskSignatureError(
+                f"task addressed to {signed.task.worker_name!r}, not {self.config.name!r}"
+            )
+        task_signing.verify_task(
+            signed.task,
+            signature_b64=signed.signature_b64,
+            server_pubkey_blob=pub,
+        )
 
     # ------------------------------------------------------------------
     # Single-task execution

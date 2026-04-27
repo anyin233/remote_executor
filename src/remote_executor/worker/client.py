@@ -53,10 +53,16 @@ class HttpxWorkerClient:
     def _auth_headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._token}"} if self._token else {}
 
-    def init(self, *, name: str, register_code: str) -> WorkerInitResponse:
+    def init(
+        self, *, name: str, register_code: str, client_pubkey_b64: str | None = None
+    ) -> WorkerInitResponse:
         r = self._http.post(
             f"{self._base}/v1/worker/init",
-            json=WorkerInitRequest(name=name, register_code=register_code).model_dump(),
+            json=WorkerInitRequest(
+                name=name,
+                register_code=register_code,
+                client_pubkey_b64=client_pubkey_b64,
+            ).model_dump(),
         )
         r.raise_for_status()
         return WorkerInitResponse.model_validate(r.json())

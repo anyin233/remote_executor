@@ -51,7 +51,9 @@ src/remote_executor/
 
 ## Authentication summary
 
-Every ctl→server business request must carry **all** of:
+### ctl → server
+
+Every business request must carry **all** of:
 
 - `Authorization: Bearer <session_token>`
 - `X-RE-Timestamp` (±60 s window)
@@ -63,9 +65,32 @@ Every ctl→server business request must carry **all** of:
 The four headers are produced by either ``KeyFileSigner`` (loaded private key)
 or ``AgentSigner`` (talks to ``SSH_AUTH_SOCK`` — the recommended path).
 
+### server → worker
+
+Every task assignment is **signed** by a per-server ed25519 *task-signing
+key*. The worker pins the server's public key during ``worker init`` and
+verifies every task before executing the payload:
+
+```
+poll response  =>  SignedTask{ task, signature_b64, server_key_fingerprint }
+```
+
+The canonical bytes covered by the signature are immutable task fields
+(``task_id``, ``worker_name``, ``kind``, ``payload``, ``collect``,
+``limits``, ``fetch_path``) — server-mutated state (``state``, timestamps,
+exit code) is excluded by design so the signature stays stable.
+
+A worker that receives a task whose signature does not verify, or which is
+addressed to a different ``worker_name``, marks the task ``FAILED`` with
+``error="bad_task_signature: ..."`` and never executes the payload.
+
+The worker also generates its own ed25519 keypair on first ``init`` and
+uploads the public part to the server (``workers.client_pubkey``); this is
+reserved for future worker→server reverse-direction signing and audit.
+
 ## Tests
 
-- `tests/unit/`   — 152 unit + integration tests (FastAPI TestClient)
+- `tests/unit/`   — 168+ unit + integration tests (FastAPI TestClient)
 - `tests/e2e/`    — full-process: real uvicorn + worker subprocess + ctl
 
 Run only the e2e suite with ``uv run pytest tests/e2e``.

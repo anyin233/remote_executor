@@ -8,10 +8,12 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
+from ...shared import task_signing
 from ...shared.models import (
     Artifact,
     LogChunk,
     LogStream,
+    SignedTask,
     TaskState,
     WorkerFinish,
     WorkerInitRequest,
@@ -20,7 +22,7 @@ from ...shared.models import (
     WorkerPollResponse,
     WorkerStatus,
 )
-from .. import storage, tasks_repo, workers_repo
+from .. import server_keys, storage, tasks_repo, workers_repo
 from ..app import DBDep, SettingsDep, WorkerDep
 
 router = APIRouter(prefix="/v1/worker", tags=["worker"])
@@ -28,13 +30,36 @@ router = APIRouter(prefix="/v1/worker", tags=["worker"])
 
 @router.post("/init", response_model=WorkerInitResponse)
 def init_worker(req: WorkerInitRequest, conn: DBDep) -> WorkerInitResponse:
+    client_pub: bytes | None = None
+    if req.client_pubkey_b64:
+        try:
+            client_pub = base64.b64decode(req.client_pubkey_b64, validate=True)
+            # validate it parses as a supported SSH pubkey
+            from ...shared import signing as sg
+
+            sg.parse_pubkey_blob(client_pub)
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"bad client_pubkey: {e}") from e
     try:
         token, wid = workers_repo.finalize_register(
-            conn, name=req.name, register_code=req.register_code
+            conn,
+            name=req.name,
+            register_code=req.register_code,
+            client_pubkey=client_pub,
         )
     except workers_repo.InvalidRegisterCode as e:
         raise HTTPException(status_code=401, detail=str(e)) from e
-    return WorkerInitResponse(worker_token=token, worker_id=wid)
+
+    # Hand the worker our task-signing public key so it can verify every
+    # task we assign in subsequent /poll responses.
+    server_pub = server_keys.get_public_blob(conn)
+    server_fp = server_keys.fingerprint(conn)
+    return WorkerInitResponse(
+        worker_token=token,
+        worker_id=wid,
+        server_pubkey_b64=base64.b64encode(server_pub).decode(),
+        server_key_fingerprint=server_fp,
+    )
 
 
 @router.post("/poll", response_model=WorkerPollResponse)
@@ -63,7 +88,15 @@ def poll(req: WorkerPollRequest, w: WorkerDep, conn: DBDep) -> WorkerPollRespons
         return WorkerPollResponse(task=None, cancel_task_id=None)
     started = datetime.now(UTC)
     t = tasks_repo.transition(conn, nxt.task_id, TaskState.RUNNING, started_at=started)
-    return WorkerPollResponse(task=t, cancel_task_id=None)
+    # Sign the task for this worker. The signature binds the immutable
+    # fields (worker_name, payload, collect, limits, ...) so a compromised
+    # transit layer cannot quietly change what the worker executes.
+    priv = server_keys.get_private(conn)
+    sig_b64, fp = task_signing.sign_task(priv, t)
+    return WorkerPollResponse(
+        task=SignedTask(task=t, signature_b64=sig_b64, server_key_fingerprint=fp),
+        cancel_task_id=None,
+    )
 
 
 @router.post("/log")

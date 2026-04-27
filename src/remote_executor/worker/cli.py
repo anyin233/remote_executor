@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 
 import typer
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from ..shared import task_signing
 from .client import HttpxWorkerClient
 from .config import WorkerConfig
 from .runner import WorkerRunner
@@ -29,22 +32,40 @@ def init_cmd(
     state_file: Path = typer.Option(None, "--state-file"),
     no_verify: bool = typer.Option(False, "--no-verify-tls"),
 ) -> None:
-    """One-shot worker registration: exchange a register code for a persistent token."""
+    """One-shot worker registration: exchange a register code for a persistent token.
+
+    Also generates a fresh ed25519 client keypair (public key uploaded to the
+    server, private key kept on this host) and pins the server's task-signing
+    public key returned in the response.
+    """
     sp = _state_path(name, state_file)
     sp.parent.mkdir(parents=True, exist_ok=True)
 
+    client_priv = Ed25519PrivateKey.generate()
+    client_pub_blob = task_signing.public_blob(client_priv)
+    client_pub_b64 = base64.b64encode(client_pub_blob).decode()
+
     client = HttpxWorkerClient(server, verify=not no_verify)
-    resp = client.init(name=name, register_code=code)
+    resp = client.init(name=name, register_code=code, client_pubkey_b64=client_pub_b64)
+
     state = {
         "name": name,
         "server_url": server,
         "workdir": str(workdir),
         "worker_token": resp.worker_token,
         "worker_id": resp.worker_id,
+        # client (worker) keypair — private stays here for future reverse signing
+        "client_priv_pem": task_signing.dump_private_pem(client_priv).decode(),
+        "client_pubkey_b64": client_pub_b64,
+        # server's task-signing pubkey — pinned at init, used to verify each
+        # incoming task before executing the payload.
+        "server_pubkey_b64": resp.server_pubkey_b64,
+        "server_key_fingerprint": resp.server_key_fingerprint,
     }
     sp.write_text(json.dumps(state, indent=2, sort_keys=True))
     sp.chmod(0o600)
     typer.echo(f"registered as worker {name} (id={resp.worker_id})")
+    typer.echo(f"server task-signing fingerprint: {resp.server_key_fingerprint}")
     typer.echo(f"state: {sp}")
 
 

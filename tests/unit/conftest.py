@@ -182,3 +182,32 @@ def worker_token(app) -> tuple[str, str]:
         conn, name="lab-w1", register_code=code
     )
     return "lab-w1", token
+
+
+@pytest.fixture
+def seed_worker_state(app):
+    """Return a function that writes ``state.json`` with the live server pubkey
+    so the runner's task-signature verification finds it."""
+    from remote_executor.server import server_keys
+
+    def _seed(state_file: Path, *, name: str, server_url: str = "http://_") -> None:
+        conn = app.state.conn
+        pub = server_keys.get_public_blob(conn)
+        fp = server_keys.fingerprint(conn)
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        import json as _json
+
+        state_file.write_text(
+            _json.dumps(
+                {
+                    "name": name,
+                    "server_url": server_url,
+                    "server_pubkey_b64": base64.b64encode(pub).decode(),
+                    "server_key_fingerprint": fp,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+
+    return _seed

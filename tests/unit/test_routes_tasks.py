@@ -94,7 +94,7 @@ def test_full_worker_lifecycle(client, user, worker_token) -> None:
     )
     tid = r.json()["task_id"]
 
-    # worker poll IDLE -> gets task RUNNING
+    # worker poll IDLE -> gets task RUNNING (wrapped in SignedTask)
     r = client.post(
         "/v1/worker/poll",
         headers=auth,
@@ -103,8 +103,10 @@ def test_full_worker_lifecycle(client, user, worker_token) -> None:
     assert r.status_code == 200
     j = r.json()
     assert j["task"] is not None
-    assert j["task"]["task_id"] == tid
-    assert j["task"]["state"] == "RUNNING"
+    assert j["task"]["task"]["task_id"] == tid
+    assert j["task"]["task"]["state"] == "RUNNING"
+    assert j["task"]["signature_b64"]
+    assert j["task"]["server_key_fingerprint"].startswith("SHA256:")
 
     # worker uploads logs
     payload = b"hello world\n"
@@ -198,7 +200,7 @@ def test_cancel_running_task_via_poll(client, user, worker_token) -> None:
 
     # worker picks it up
     r = client.post("/v1/worker/poll", headers=auth, json={"status": "IDLE"})
-    assert r.json()["task"]["task_id"] == tid
+    assert r.json()["task"]["task"]["task_id"] == tid
 
     # ctl cancels
     rc = signed_request(client, "POST", f"/v1/tasks/{tid}/cancel", user=user, body={})

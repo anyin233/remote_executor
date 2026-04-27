@@ -127,6 +127,9 @@ class WorkerInitRequest(BaseModel):
 
     register_code: str
     name: str
+    # Worker-generated public key (SSH wire format, base64). Identifies this
+    # worker installation; reserved for future worker→server message signing.
+    client_pubkey_b64: str | None = None
 
 
 class WorkerInitResponse(BaseModel):
@@ -134,6 +137,10 @@ class WorkerInitResponse(BaseModel):
 
     worker_token: str
     worker_id: int
+    # Server's task-signing public key (SSH wire format, base64). Worker must
+    # save this and verify every assigned task against it.
+    server_pubkey_b64: str
+    server_key_fingerprint: str
 
 
 class WorkerPollRequest(BaseModel):
@@ -143,10 +150,24 @@ class WorkerPollRequest(BaseModel):
     current_task_id: str | None = None
 
 
+class SignedTask(BaseModel):
+    """A :class:`Task` carrying a signature from the server's task-signing key.
+
+    The worker MUST verify ``signature_b64`` against ``task`` using the
+    server pubkey it stored at ``init`` time, before executing ``task.payload``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    task: Task
+    signature_b64: str
+    server_key_fingerprint: str
+
+
 class WorkerPollResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    task: Task | None = None
+    task: SignedTask | None = None
     cancel_task_id: str | None = None
 
 

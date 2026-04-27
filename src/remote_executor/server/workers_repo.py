@@ -57,7 +57,11 @@ def create_or_replace_register_code(
 
 
 def finalize_register(
-    conn: sqlite3.Connection, *, name: str, register_code: str
+    conn: sqlite3.Connection,
+    *,
+    name: str,
+    register_code: str,
+    client_pubkey: bytes | None = None,
 ) -> tuple[str, int]:
     row = conn.execute(
         "SELECT id, register_code_hash, register_code_expires, token_hash"
@@ -77,11 +81,22 @@ def finalize_register(
     # Generate persistent worker token; clear register-code fields.
     token = secrets.token_urlsafe(32)
     conn.execute(
-        "UPDATE workers SET token_hash=?, register_code_hash=NULL, register_code_expires=NULL"
+        "UPDATE workers SET token_hash=?, register_code_hash=NULL,"
+        " register_code_expires=NULL, client_pubkey=?"
         " WHERE id=?",
-        (_hash(token), row["id"]),
+        (_hash(token), client_pubkey, row["id"]),
     )
     return token, row["id"]
+
+
+def get_client_pubkey(conn: sqlite3.Connection, name: str) -> bytes | None:
+    row = conn.execute(
+        "SELECT client_pubkey FROM workers WHERE name=? AND revoked_at IS NULL",
+        (name,),
+    ).fetchone()
+    if row is None or row["client_pubkey"] is None:
+        return None
+    return bytes(row["client_pubkey"])
 
 
 def lookup_by_token(conn: sqlite3.Connection, token: str) -> Worker | None:

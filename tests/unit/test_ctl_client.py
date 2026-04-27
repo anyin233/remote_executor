@@ -57,13 +57,16 @@ def test_signed_request_unauthorized(client, ctl_signer) -> None:
         c.list_workers()
 
 
-def test_full_run_via_runner_and_ctl(client, ctl, worker_token, tmp_path) -> None:
+def test_full_run_via_runner_and_ctl(
+    client, ctl, worker_token, tmp_path, seed_worker_state
+) -> None:
     """Submit via ctl, drive the runner, fetch logs + artifacts via ctl."""
     from remote_executor.worker.config import WorkerConfig
     from remote_executor.worker.runner import WorkerRunner
     from tests.unit.test_worker_runner import _ClientAdapter
 
     name, token = worker_token
+    seed_worker_state(tmp_path / "state.json", name=name)
     workdir = tmp_path / "wd"
     workdir.mkdir()
     cfg = WorkerConfig(
@@ -92,13 +95,14 @@ def test_full_run_via_runner_and_ctl(client, ctl, worker_token, tmp_path) -> Non
     assert blob == b"from-ctl\n"
 
 
-def test_fetch_round_trip(client, ctl, worker_token, tmp_path) -> None:
+def test_fetch_round_trip(client, ctl, worker_token, tmp_path, seed_worker_state) -> None:
     """ctl fetch returns a task that the worker fulfills."""
     from remote_executor.worker.config import WorkerConfig
     from remote_executor.worker.runner import WorkerRunner
     from tests.unit.test_worker_runner import _ClientAdapter
 
     name, token = worker_token
+    seed_worker_state(tmp_path / "state.json", name=name)
     workdir = tmp_path / "wd"
     workdir.mkdir()
     fetch_root = tmp_path / "fetch_root"
