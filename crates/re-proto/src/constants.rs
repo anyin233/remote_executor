@@ -12,6 +12,9 @@ pub const HDR_SIG: &str = "X-RE-Signature";
 /// Canonical request envelope marker (first line of canonical string).
 pub const CANONICAL_VERSION: &str = "RE-V1";
 
+/// Canonical task envelope marker (first line of `TASK-V1` task signature input).
+pub const CANONICAL_TASK_VERSION: &str = "TASK-V1";
+
 /// SSH signature namespace (SSHSIG) used for both login challenge and per-request.
 pub const SIG_NAMESPACE: &str = "remote-executor@v1";
 

@@ -1,0 +1,287 @@
+{
+  "cases": [
+    {
+      "label": "command_no_collect_default_limits",
+      "task_json": {
+        "task_id": "tsk_aaaaaaaaaaaaaaaaaaaa",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "command",
+        "payload": "echo hello",
+        "collect": [],
+        "limits": {
+          "max_total_size_bytes": 104857600,
+          "max_files": 1000,
+          "timeout_sec": null
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 1
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOltdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoiY29tbWFuZCIsImxpbWl0cyI6eyJtYXhfZmlsZXMiOjEwMDAsIm1heF90b3RhbF9zaXplX2J5dGVzIjoxMDQ4NTc2MDAsInRpbWVvdXRfc2VjIjpudWxsfSwicGF5bG9hZCI6ImVjaG8gaGVsbG8iLCJ0YXNrX2lkIjoidHNrX2FhYWFhYWFhYWFhYWFhYWFhYWFhIiwid29ya2VyX25hbWUiOiJsYWItdzEiLCJ3b3JrZXJfc2VxIjoxfQ=="
+    },
+    {
+      "label": "script_multi_glob_collect",
+      "task_json": {
+        "task_id": "tsk_bbbbbbbbbbbbbbbbbbbb",
+        "worker_name": "prod-1",
+        "submitter": "alice",
+        "kind": "script",
+        "payload": "bash run.sh && python3 -m pytest",
+        "collect": [
+          "outputs/*.log",
+          "results/**/*.json",
+          "checkpoints/*.pt"
+        ],
+        "limits": {
+          "max_total_size_bytes": 1073741824,
+          "max_files": 5000,
+          "timeout_sec": 7200
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 42
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOlsib3V0cHV0cy8qLmxvZyIsInJlc3VsdHMvKiovKi5qc29uIiwiY2hlY2twb2ludHMvKi5wdCJdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoic2NyaXB0IiwibGltaXRzIjp7Im1heF9maWxlcyI6NTAwMCwibWF4X3RvdGFsX3NpemVfYnl0ZXMiOjEwNzM3NDE4MjQsInRpbWVvdXRfc2VjIjo3MjAwfSwicGF5bG9hZCI6ImJhc2ggcnVuLnNoICYmIHB5dGhvbjMgLW0gcHl0ZXN0IiwidGFza19pZCI6InRza19iYmJiYmJiYmJiYmJiYmJiYmJiYiIsIndvcmtlcl9uYW1lIjoicHJvZC0xIiwid29ya2VyX3NlcSI6NDJ9"
+    },
+    {
+      "label": "fetch_with_path",
+      "task_json": {
+        "task_id": "tsk_cccccccccccccccccccc",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "fetch",
+        "payload": "",
+        "collect": [
+          "*.ckpt"
+        ],
+        "limits": {
+          "max_total_size_bytes": 104857600,
+          "max_files": 1000,
+          "timeout_sec": null
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": "/var/data/models",
+        "worker_seq": 7
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOlsiKi5ja3B0Il0sImZldGNoX3BhdGgiOiIvdmFyL2RhdGEvbW9kZWxzIiwia2luZCI6ImZldGNoIiwibGltaXRzIjp7Im1heF9maWxlcyI6MTAwMCwibWF4X3RvdGFsX3NpemVfYnl0ZXMiOjEwNDg1NzYwMCwidGltZW91dF9zZWMiOm51bGx9LCJwYXlsb2FkIjoiIiwidGFza19pZCI6InRza19jY2NjY2NjY2NjY2NjY2NjY2NjYyIsIndvcmtlcl9uYW1lIjoibGFiLXcxIiwid29ya2VyX3NlcSI6N30="
+    },
+    {
+      "label": "unicode_payload",
+      "task_json": {
+        "task_id": "tsk_dddddddddddddddddddd",
+        "worker_name": "数据-w1",
+        "submitter": "alice",
+        "kind": "command",
+        "payload": "echo 'héllo, 世界 — RE-V1'",
+        "collect": [],
+        "limits": {
+          "max_total_size_bytes": 104857600,
+          "max_files": 1000,
+          "timeout_sec": null
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 100
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOltdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoiY29tbWFuZCIsImxpbWl0cyI6eyJtYXhfZmlsZXMiOjEwMDAsIm1heF90b3RhbF9zaXplX2J5dGVzIjoxMDQ4NTc2MDAsInRpbWVvdXRfc2VjIjpudWxsfSwicGF5bG9hZCI6ImVjaG8gJ2jDqWxsbywg5LiW55WMIOKAlCBSRS1WMSciLCJ0YXNrX2lkIjoidHNrX2RkZGRkZGRkZGRkZGRkZGRkZGRkIiwid29ya2VyX25hbWUiOiLmlbDmja4tdzEiLCJ3b3JrZXJfc2VxIjoxMDB9"
+    },
+    {
+      "label": "large_worker_seq_above_2_32",
+      "task_json": {
+        "task_id": "tsk_eeeeeeeeeeeeeeeeeeee",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "command",
+        "payload": "true",
+        "collect": [],
+        "limits": {
+          "max_total_size_bytes": 104857600,
+          "max_files": 1000,
+          "timeout_sec": null
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 5000000000
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOltdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoiY29tbWFuZCIsImxpbWl0cyI6eyJtYXhfZmlsZXMiOjEwMDAsIm1heF90b3RhbF9zaXplX2J5dGVzIjoxMDQ4NTc2MDAsInRpbWVvdXRfc2VjIjpudWxsfSwicGF5bG9hZCI6InRydWUiLCJ0YXNrX2lkIjoidHNrX2VlZWVlZWVlZWVlZWVlZWVlZWVlIiwid29ya2VyX25hbWUiOiJsYWItdzEiLCJ3b3JrZXJfc2VxIjo1MDAwMDAwMDAwfQ=="
+    },
+    {
+      "label": "timeout_sec_only",
+      "task_json": {
+        "task_id": "tsk_ffffffffffffffffffff",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "script",
+        "payload": "sleep 30",
+        "collect": [],
+        "limits": {
+          "max_total_size_bytes": 104857600,
+          "max_files": 1000,
+          "timeout_sec": 30
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 12
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOltdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoic2NyaXB0IiwibGltaXRzIjp7Im1heF9maWxlcyI6MTAwMCwibWF4X3RvdGFsX3NpemVfYnl0ZXMiOjEwNDg1NzYwMCwidGltZW91dF9zZWMiOjMwfSwicGF5bG9hZCI6InNsZWVwIDMwIiwidGFza19pZCI6InRza19mZmZmZmZmZmZmZmZmZmZmZmZmZiIsIndvcmtlcl9uYW1lIjoibGFiLXcxIiwid29ya2VyX3NlcSI6MTJ9"
+    },
+    {
+      "label": "explicit_max_files_only",
+      "task_json": {
+        "task_id": "tsk_gggggggggggggggggggg",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "command",
+        "payload": "ls",
+        "collect": [
+          "*"
+        ],
+        "limits": {
+          "max_total_size_bytes": 104857600,
+          "max_files": 3,
+          "timeout_sec": null
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 13
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOlsiKiJdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoiY29tbWFuZCIsImxpbWl0cyI6eyJtYXhfZmlsZXMiOjMsIm1heF90b3RhbF9zaXplX2J5dGVzIjoxMDQ4NTc2MDAsInRpbWVvdXRfc2VjIjpudWxsfSwicGF5bG9hZCI6ImxzIiwidGFza19pZCI6InRza19nZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZyIsIndvcmtlcl9uYW1lIjoibGFiLXcxIiwid29ya2VyX3NlcSI6MTN9"
+    },
+    {
+      "label": "explicit_max_total_size_only",
+      "task_json": {
+        "task_id": "tsk_hhhhhhhhhhhhhhhhhhhh",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "command",
+        "payload": "ls",
+        "collect": [
+          "*"
+        ],
+        "limits": {
+          "max_total_size_bytes": 4096,
+          "max_files": 1000,
+          "timeout_sec": null
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 14
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOlsiKiJdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoiY29tbWFuZCIsImxpbWl0cyI6eyJtYXhfZmlsZXMiOjEwMDAsIm1heF90b3RhbF9zaXplX2J5dGVzIjo0MDk2LCJ0aW1lb3V0X3NlYyI6bnVsbH0sInBheWxvYWQiOiJscyIsInRhc2tfaWQiOiJ0c2tfaGhoaGhoaGhoaGhoaGhoaGhoaGgiLCJ3b3JrZXJfbmFtZSI6ImxhYi13MSIsIndvcmtlcl9zZXEiOjE0fQ=="
+    },
+    {
+      "label": "all_limits_non_default",
+      "task_json": {
+        "task_id": "tsk_iiiiiiiiiiiiiiiiiiii",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "script",
+        "payload": "true",
+        "collect": [
+          "a",
+          "b"
+        ],
+        "limits": {
+          "max_total_size_bytes": 999,
+          "max_files": 99,
+          "timeout_sec": 9
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 15
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOlsiYSIsImIiXSwiZmV0Y2hfcGF0aCI6bnVsbCwia2luZCI6InNjcmlwdCIsImxpbWl0cyI6eyJtYXhfZmlsZXMiOjk5LCJtYXhfdG90YWxfc2l6ZV9ieXRlcyI6OTk5LCJ0aW1lb3V0X3NlYyI6OX0sInBheWxvYWQiOiJ0cnVlIiwidGFza19pZCI6InRza19paWlpaWlpaWlpaWlpaWlpaWlpaSIsIndvcmtlcl9uYW1lIjoibGFiLXcxIiwid29ya2VyX3NlcSI6MTV9"
+    },
+    {
+      "label": "payload_with_control_chars",
+      "task_json": {
+        "task_id": "tsk_jjjjjjjjjjjjjjjjjjjj",
+        "worker_name": "lab-w1",
+        "submitter": "alice",
+        "kind": "script",
+        "payload": "echo line1\nset -e\nexit 0\n",
+        "collect": [],
+        "limits": {
+          "max_total_size_bytes": 104857600,
+          "max_files": 1000,
+          "timeout_sec": null
+        },
+        "state": "QUEUED",
+        "submitted_at": "2026-04-27T00:00:00Z",
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "final_pwd": null,
+        "artifacts": [],
+        "error": null,
+        "fetch_path": null,
+        "worker_seq": 16
+      },
+      "expected_canonical_b64": "VEFTSy1WMQp7ImNvbGxlY3QiOltdLCJmZXRjaF9wYXRoIjpudWxsLCJraW5kIjoic2NyaXB0IiwibGltaXRzIjp7Im1heF9maWxlcyI6MTAwMCwibWF4X3RvdGFsX3NpemVfYnl0ZXMiOjEwNDg1NzYwMCwidGltZW91dF9zZWMiOm51bGx9LCJwYXlsb2FkIjoiZWNobyBsaW5lMVxuc2V0IC1lXG5leGl0IDBcbiIsInRhc2tfaWQiOiJ0c2tfampqampqampqampqampqampqamoiLCJ3b3JrZXJfbmFtZSI6ImxhYi13MSIsIndvcmtlcl9zZXEiOjE2fQ=="
+    }
+  ]
+}

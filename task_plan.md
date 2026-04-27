@@ -11,7 +11,7 @@ possible. Worker binaries are cross-compiled on demand for the target's
 detected `uname -sm`.
 
 ## Current Phase
-Phase 2
+Phase 3
 
 ## Phases
 
@@ -32,7 +32,12 @@ Phase 2
 - **Status:** complete
 
 ### Phase 2 — `re-proto`: canonical task bytes (TASK-V1) byte-exact vs Python
-- **Status:** pending
+- [x] `re-proto::models` minimal subset (Task, TaskKind, TaskState, TaskLimits, Artifact)
+- [x] `re-proto::task_sig::canonical_task_bytes` using `BTreeMap<&str, Value>` recursively (matches Python's `sort_keys=True separators=(",",":")` byte-for-byte)
+- [x] `python/scripts/dump_fixtures.py` extended with 10 canonical_task cases (command/script/fetch, multi-glob collect, unicode payload, worker_seq > 2³², default + non-default limits, control chars in payload)
+- [x] Integration test `canonical_task_parity` asserts byte-equivalence
+- [x] 32 tests green; clippy clean; atomic commit
+- **Status:** complete
 
 ### Phase 3 — `re-proto`: pubkey parse, KeyFileSigner, AgentSigner, sign/verify task
 - **Status:** pending

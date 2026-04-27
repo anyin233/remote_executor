@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import datetime as _dt
 import hashlib
 import json
 import sys
@@ -31,7 +32,13 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent / "src"))
 
-from remote_executor.shared import signing  # noqa: E402
+from remote_executor.shared import signing, task_signing  # noqa: E402
+from remote_executor.shared.models import (  # noqa: E402
+    Task,
+    TaskKind,
+    TaskLimits,
+    TaskState,
+)
 
 
 def _b64(b: bytes) -> str:
@@ -181,6 +188,161 @@ def dump_canonical_request(out_dir: Path) -> None:
 # --------------------------------------------------------------------------
 
 
+CANONICAL_TASK_CASES: list[dict] = [
+    {
+        "label": "command_no_collect_default_limits",
+        "kind": "command",
+        "task_id": "tsk_aaaaaaaaaaaaaaaaaaaa",
+        "worker_name": "lab-w1",
+        "payload": "echo hello",
+        "collect": [],
+        "limits": {},
+        "fetch_path": None,
+        "worker_seq": 1,
+    },
+    {
+        "label": "script_multi_glob_collect",
+        "kind": "script",
+        "task_id": "tsk_bbbbbbbbbbbbbbbbbbbb",
+        "worker_name": "prod-1",
+        "payload": "bash run.sh && python3 -m pytest",
+        "collect": ["outputs/*.log", "results/**/*.json", "checkpoints/*.pt"],
+        "limits": {"max_total_size_bytes": 1_073_741_824, "max_files": 5000, "timeout_sec": 7200},
+        "fetch_path": None,
+        "worker_seq": 42,
+    },
+    {
+        "label": "fetch_with_path",
+        "kind": "fetch",
+        "task_id": "tsk_cccccccccccccccccccc",
+        "worker_name": "lab-w1",
+        "payload": "",
+        "collect": ["*.ckpt"],
+        "limits": {},
+        "fetch_path": "/var/data/models",
+        "worker_seq": 7,
+    },
+    {
+        "label": "unicode_payload",
+        "kind": "command",
+        "task_id": "tsk_dddddddddddddddddddd",
+        "worker_name": "数据-w1",
+        "payload": "echo 'héllo, 世界 — RE-V1'",
+        "collect": [],
+        "limits": {},
+        "fetch_path": None,
+        "worker_seq": 100,
+    },
+    {
+        "label": "large_worker_seq_above_2_32",
+        "kind": "command",
+        "task_id": "tsk_eeeeeeeeeeeeeeeeeeee",
+        "worker_name": "lab-w1",
+        "payload": "true",
+        "collect": [],
+        "limits": {},
+        "fetch_path": None,
+        "worker_seq": 5_000_000_000,
+    },
+    {
+        "label": "timeout_sec_only",
+        "kind": "script",
+        "task_id": "tsk_ffffffffffffffffffff",
+        "worker_name": "lab-w1",
+        "payload": "sleep 30",
+        "collect": [],
+        "limits": {"timeout_sec": 30},
+        "fetch_path": None,
+        "worker_seq": 12,
+    },
+    {
+        "label": "explicit_max_files_only",
+        "kind": "command",
+        "task_id": "tsk_gggggggggggggggggggg",
+        "worker_name": "lab-w1",
+        "payload": "ls",
+        "collect": ["*"],
+        "limits": {"max_files": 3},
+        "fetch_path": None,
+        "worker_seq": 13,
+    },
+    {
+        "label": "explicit_max_total_size_only",
+        "kind": "command",
+        "task_id": "tsk_hhhhhhhhhhhhhhhhhhhh",
+        "worker_name": "lab-w1",
+        "payload": "ls",
+        "collect": ["*"],
+        "limits": {"max_total_size_bytes": 4096},
+        "fetch_path": None,
+        "worker_seq": 14,
+    },
+    {
+        "label": "all_limits_non_default",
+        "kind": "script",
+        "task_id": "tsk_iiiiiiiiiiiiiiiiiiii",
+        "worker_name": "lab-w1",
+        "payload": "true",
+        "collect": ["a", "b"],
+        "limits": {"max_total_size_bytes": 999, "max_files": 99, "timeout_sec": 9},
+        "fetch_path": None,
+        "worker_seq": 15,
+    },
+    {
+        "label": "payload_with_control_chars",
+        "kind": "script",
+        "task_id": "tsk_jjjjjjjjjjjjjjjjjjjj",
+        "worker_name": "lab-w1",
+        "payload": "echo line1\nset -e\nexit 0\n",
+        "collect": [],
+        "limits": {},
+        "fetch_path": None,
+        "worker_seq": 16,
+    },
+]
+
+
+def dump_canonical_task(out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cases_out = []
+    for case in CANONICAL_TASK_CASES:
+        # Construct the Task with whichever limits the case specifies (Python
+        # falls back to defaults for omitted fields). State / timestamps /
+        # outputs are mutable fields and are intentionally NOT supplied — they
+        # must not influence canonical bytes anyway.
+        limits_kwargs = case["limits"] or {}
+        limits = TaskLimits(**limits_kwargs)
+        task = Task(
+            task_id=case["task_id"],
+            worker_name=case["worker_name"],
+            submitter="alice",
+            kind=TaskKind(case["kind"]),
+            payload=case["payload"],
+            collect=list(case["collect"]),
+            limits=limits,
+            state=TaskState.QUEUED,
+            submitted_at=_dt.datetime(2026, 4, 27, tzinfo=_dt.timezone.utc),
+            fetch_path=case["fetch_path"],
+            worker_seq=case["worker_seq"],
+        )
+        canonical = task_signing.canonical_task_bytes(task)
+        # Also dump the model_dump_json so the Rust serde Task can be parsed
+        # from the same bytes Python emits.
+        task_json = json.loads(task.model_dump_json())
+        cases_out.append(
+            {
+                "label": case["label"],
+                "task_json": task_json,
+                "expected_canonical_b64": _b64(canonical),
+            }
+        )
+    (out_dir / "cases.json").write_text(
+        json.dumps({"cases": cases_out}, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"  wrote {out_dir / 'cases.json'} ({len(cases_out)} cases)")
+
+
 def dump_fingerprints(out_dir: Path) -> None:
     """A handful of known pubkey blobs and the fingerprints they MUST produce."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -225,6 +387,7 @@ def main() -> None:
     out = Path(args.out_dir).resolve()
     print(f"writing fixtures to {out}")
     dump_canonical_request(out / "canonical_request")
+    dump_canonical_task(out / "canonical_task")
     dump_fingerprints(out / "fingerprints")
     print("done")
 

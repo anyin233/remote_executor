@@ -12,5 +12,7 @@
 
 pub mod canonical;
 pub mod constants;
+pub mod models;
 pub mod pubkey;
+pub mod task_sig;
 pub mod wire;
