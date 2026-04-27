@@ -35,6 +35,8 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 must_use_candidate = "allow"
 return_self_not_must_use = "allow"
+doc_markdown = "allow"  # noisy on protocol docs (e.g. "SQLite", "SSH", "JSON")
+similar_names = "allow"  # `req`/`resp`, `priv`/`pub` etc are clearer than alternatives
 
 [workspace.dependencies]
 # Async runtime
