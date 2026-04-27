@@ -28,21 +28,25 @@ def _session_path() -> Path:
     return _config_dir() / "session.json"
 
 
-def _save_session(server_url: str, token: str, fingerprint: str, expires_at: str) -> None:
+def _save_session(
+    server_url: str,
+    token: str,
+    fingerprint: str,
+    expires_at: str,
+    *,
+    ssh_key: Path | None = None,
+) -> None:
     p = _session_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
-        json.dumps(
-            {
-                "server_url": server_url,
-                "session_token": token,
-                "fingerprint": fingerprint,
-                "expires_at": expires_at,
-            },
-            indent=2,
-            sort_keys=True,
-        )
-    )
+    payload: dict = {
+        "server_url": server_url,
+        "session_token": token,
+        "fingerprint": fingerprint,
+        "expires_at": expires_at,
+    }
+    if ssh_key is not None:
+        payload["ssh_key"] = str(ssh_key)
+    p.write_text(json.dumps(payload, indent=2, sort_keys=True))
     try:
         p.chmod(0o600)
     except OSError:  # pragma: no cover
@@ -74,8 +78,13 @@ def _client_from_session(signer: Signer | None = None) -> CtlClient:
         typer.echo("not logged in; run 'ctl login' first", err=True)
         raise typer.Exit(2)
     if signer is None:
-        # AgentSigner with the session's fingerprint
-        signer = AgentSigner.from_env(fingerprint=sess["fingerprint"])
+        # Prefer the key path captured at login time; otherwise fall back to
+        # ssh-agent. This keeps headless boxes working out of the box.
+        key = sess.get("ssh_key")
+        if key:
+            signer = KeyFileSigner.from_openssh_file(Path(key))
+        else:
+            signer = AgentSigner.from_env(fingerprint=sess["fingerprint"])
     return CtlClient(sess["server_url"], signer, session_token=sess["session_token"])
 
 
@@ -101,7 +110,13 @@ def login_cmd(
     except CtlError as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(2) from None
-    _save_session(server, resp.session_token, signer.fingerprint, resp.expires_at.isoformat())
+    _save_session(
+        server,
+        resp.session_token,
+        signer.fingerprint,
+        resp.expires_at.isoformat(),
+        ssh_key=ssh_key,
+    )
     typer.echo(f"logged in as {username} until {resp.expires_at}")
 
 
@@ -112,8 +127,7 @@ def logout_cmd() -> None:
         typer.echo("not logged in")
         return
     try:
-        signer = AgentSigner.from_env(fingerprint=sess["fingerprint"])
-        cli = CtlClient(sess["server_url"], signer, session_token=sess["session_token"])
+        cli = _client_from_session()
         cli.logout()
     except Exception:  # noqa: BLE001
         pass
