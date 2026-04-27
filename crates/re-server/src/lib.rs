@@ -1,8 +1,7 @@
 //! `re-server` — public-relay server for remote-executor.
-//!
-//! Module map (mirrors `python/src/remote_executor/server/`):
-//!
-//! - [`db`]      — SQLite schema bootstrap + forward migrations.
-//! - more incoming…
 
+pub mod audit;
 pub mod db;
+pub mod server_keys;
+pub mod settings;
+pub mod storage;
