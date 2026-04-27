@@ -4,7 +4,7 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 8
+Phase 9
 
 ## Phases
 
@@ -43,13 +43,8 @@ Phase 8
 - **Status:** complete (folded into Phase 5)
 
 ### Phase 8: worker 主循环（TDD）
-- [ ] tests: pwd_state 解析 `__RE_PWD__:<path>`、剥除标记、解析失败保留旧值
-- [ ] tests: glob collect + 限额计算
-- [ ] tests: 子进程启动 / SIGTERM / SIGKILL（用 sleep 真实子进程）
-- [ ] tests: poll/log/finish 用 httpx mock
-- [ ] 实现 worker/runner.py、pwd_state.py、collector.py、config.py
-- [ ] 提交：feat(worker): add main loop with pwd persistence and collector
-- **Status:** pending
+- [x] 全部完成 + 提交
+- **Status:** complete
 
 ### Phase 9: ctl 客户端（TDD）
 - [ ] tests: TOFU known_hosts 写入与 pin 校验
