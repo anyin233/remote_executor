@@ -4,7 +4,7 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 9
+Phase 11
 
 ## Phases
 
@@ -47,18 +47,12 @@ Phase 9
 - **Status:** complete
 
 ### Phase 9: ctl 客户端（TDD）
-- [ ] tests: TOFU known_hosts 写入与 pin 校验
-- [ ] tests: ssh-agent 签名头构造（用临时 sshd-style 测试 key + 模拟 agent socket）
-- [ ] tests: login / submit / tail / cancel / pull / fetch（httpx mock）
-- [ ] 实现 ctl/client.py、ctl/commands.py、ctl/agent.py
-- [ ] 提交：feat(ctl): add cli with ssh-agent signing and tofu
-- **Status:** pending
+- [x] 完成 + 提交
+- **Status:** complete
 
 ### Phase 10: 顶层 CLI 入口
-- [ ] cli.py: typer 子命令树 server/worker/ctl
-- [ ] tests: typer CliRunner smoke test 各子命令
-- [ ] 提交：feat(cli): wire top-level entry point
-- **Status:** pending
+- [x] 完成 + 提交
+- **Status:** complete
 
 ### Phase 11: 端到端集成测试
 - [ ] tests/e2e: 启动真 uvicorn server + 真 worker subprocess + ctl 调用
