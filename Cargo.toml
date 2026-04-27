@@ -37,6 +37,13 @@ must_use_candidate = "allow"
 return_self_not_must_use = "allow"
 doc_markdown = "allow"  # noisy on protocol docs (e.g. "SQLite", "SSH", "JSON")
 similar_names = "allow"  # `req`/`resp`, `priv`/`pub` etc are clearer than alternatives
+type_complexity = "allow"  # rusqlite query_row tuples
+default_trait_access = "allow"  # Default::default() in tests is fine
+redundant_closure = "allow"
+enum_glob_use = "allow"  # local glob inside a fn body is fine
+cast_sign_loss = "allow"  # rusqlite uses i64 everywhere; size/seq are non-negative
+cast_possible_wrap = "allow"
+cast_possible_truncation = "allow"
 
 [workspace.dependencies]
 # Async runtime
