@@ -1962,6 +1962,7 @@ dependencies = [
  "clap",
  "ed25519-dalek",
  "hex",
+ "http-body-util",
  "rand 0.8.6",
  "re-proto",
  "re-testkit",

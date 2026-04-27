@@ -52,3 +52,7 @@ url = { workspace = true }
 [dev-dependencies]
 re-testkit = { path = "../re-testkit" }
 tempfile = { workspace = true }
+tower = { workspace = true }
+http-body-util = "0.1"
+ed25519-dalek = { workspace = true }
+totp-rs = { workspace = true }

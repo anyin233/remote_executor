@@ -44,6 +44,7 @@ enum_glob_use = "allow"  # local glob inside a fn body is fine
 cast_sign_loss = "allow"  # rusqlite uses i64 everywhere; size/seq are non-negative
 cast_possible_wrap = "allow"
 cast_possible_truncation = "allow"
+needless_pass_by_value = "allow"  # axum extractors
 
 [workspace.dependencies]
 # Async runtime
