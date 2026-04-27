@@ -11,7 +11,7 @@ possible. Worker binaries are cross-compiled on demand for the target's
 detected `uname -sm`.
 
 ## Current Phase
-Phase 4
+Phase 5
 
 ## Phases
 
@@ -50,7 +50,11 @@ Phase 4
 - **Status:** complete
 
 ### Phase 4 — `re-proto`: model DTOs (Task, SignedTask, …) JSON parity
-- **Status:** pending
+- [x] Full DTO surface ported: WorkerStatus, LogStream, WorkerInit{Request,Response}, WorkerPoll{Request,Response}, SignedTask, LogChunk, WorkerFinish, TaskSubmit, SignatureHeaders, AuthChallenge, AuthLogin{Request,Response}
+- [x] `SignatureHeaders::to_headers()` renders the X-RE-* tuples
+- [x] All round-trip through serde; `deny_unknown_fields` on every DTO catches drift
+- [x] 54 tests; clippy clean; commit
+- **Status:** complete
 
 ### Phase 5 — `re-server`: rusqlite + schema v3 + repos
 - **Status:** pending
