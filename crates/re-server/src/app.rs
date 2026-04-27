@@ -56,7 +56,11 @@ pub fn build_state_in_memory(settings: Settings) -> Result<AppState> {
 /// Build the axum [`Router`] with every route and middleware wired up.
 pub fn create_app(state: AppState) -> Router {
     use crate::routes;
-    Router::new().merge(routes::auth::router(state.clone()))
+    Router::new()
+        .merge(routes::auth::router(state.clone()))
+        .merge(routes::workers::router(state.clone()))
+        .merge(routes::tasks::router(state.clone()))
+        .merge(routes::worker_api::router(state))
 }
 
 // --------------------------------------------------------------------------

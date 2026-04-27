@@ -1,3 +1,6 @@
-//! HTTP route modules. Each one exposes a `pub fn router() -> Router<AppState>`.
+//! HTTP route modules. Each one exposes `pub fn router(state) -> Router`.
 
 pub mod auth;
+pub mod tasks;
+pub mod worker_api;
+pub mod workers;

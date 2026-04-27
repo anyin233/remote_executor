@@ -45,6 +45,10 @@ cast_sign_loss = "allow"  # rusqlite uses i64 everywhere; size/seq are non-negat
 cast_possible_wrap = "allow"
 cast_possible_truncation = "allow"
 needless_pass_by_value = "allow"  # axum extractors
+single_match_else = "allow"
+match_wildcard_for_single_variants = "allow"
+too_many_lines = "allow"  # axum handlers can be naturally long
+cloned_ref_to_slice_refs = "allow"
 
 [workspace.dependencies]
 # Async runtime
