@@ -4,7 +4,7 @@
 按照 `docs/plans/2026-04-27-remote-executor-design.md` 实现 remote-executor 三段架构（server / worker / ctl）的 v1，使用 Python（uv 管理），全程严格 TDD，每步原子化提交，最后跑完整端到端集成测试。
 
 ## Current Phase
-Phase 3
+Phase 4
 
 ## Phases
 
@@ -23,10 +23,8 @@ Phase 3
 - **Status:** complete
 
 ### Phase 3: server DB schema + 迁移（TDD）
-- [ ] tests: schema 创建、users / workers / tasks / pubkeys / sessions / nonces / audit / artifacts 表
-- [ ] 实现 src/remote_executor/server/db.py（sqlite3 stdlib + WAL）
-- [ ] 提交：feat(server): add sqlite schema and bootstrap
-- **Status:** pending
+- [x] tests + 实现 + 提交
+- **Status:** complete
 
 ### Phase 4: server 认证子系统（TDD）
 - [ ] tests: argon2 密码 / TOTP / 恢复码 / session token 颁发与失效 / SSH 公钥指纹解析
