@@ -76,7 +76,17 @@ def _row_to_task(conn: sqlite3.Connection, r: sqlite3.Row) -> Task:
         artifacts=arts,
         error=r["error"],
         fetch_path=r["fetch_path"],
+        worker_seq=r["worker_seq"],
     )
+
+
+def _next_worker_seq(conn: sqlite3.Connection, worker_name: str) -> int:
+    """Return the next monotonic command id for ``worker_name`` (1-based)."""
+    row = conn.execute(
+        "SELECT COALESCE(MAX(worker_seq), 0) AS m FROM tasks WHERE worker_name=?",
+        (worker_name,),
+    ).fetchone()
+    return int(row["m"]) + 1
 
 
 def insert_task(
@@ -92,11 +102,12 @@ def insert_task(
     fetch_path: str | None = None,
 ) -> Task:
     submitted_at = datetime.now(UTC)
+    seq = _next_worker_seq(conn, worker_name)
     conn.execute(
         "INSERT INTO tasks"
         " (task_id, worker_name, submitter, kind, payload, collect_json, limits_json,"
-        "  state, submitted_at, fetch_path, last_access_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "  state, submitted_at, fetch_path, last_access_at, worker_seq)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             task_id,
             worker_name,
@@ -109,6 +120,7 @@ def insert_task(
             _iso(submitted_at),
             fetch_path,
             _iso(submitted_at),
+            seq,
         ),
     )
     return get_task(conn, task_id)  # type: ignore[return-value]
@@ -122,8 +134,9 @@ def get_task(conn: sqlite3.Connection, task_id: str) -> Task | None:
 
 
 def next_queued_for_worker(conn: sqlite3.Connection, worker_name: str) -> Task | None:
+    """FIFO peek: lowest worker_seq among QUEUED tasks for this worker."""
     r = conn.execute(
-        "SELECT * FROM tasks WHERE worker_name=? AND state=? ORDER BY submitted_at ASC LIMIT 1",
+        "SELECT * FROM tasks WHERE worker_name=? AND state=? ORDER BY worker_seq ASC LIMIT 1",
         (worker_name, TaskState.QUEUED.value),
     ).fetchone()
     if r is None:

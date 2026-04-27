@@ -473,6 +473,114 @@ def test_runner_rejects_task_for_other_worker(
     assert list(tmp_path.glob("*.evil")) == []
 
 
+def test_runner_rejects_out_of_order_seq(
+    client, user, worker_token, tmp_path, seed_worker_state
+) -> None:
+    """If the runner's local last_task_seq is already at or above the
+    incoming task's worker_seq, the task is rejected as out-of-order."""
+    name, token = worker_token
+    seed_worker_state(tmp_path / "state.json", name=name)
+
+    # Pre-seed last_task_seq to something high so the next assigned task
+    # (worker_seq=1 in a fresh DB) is below the cursor.
+    import json as _json
+    sf = tmp_path / "state.json"
+    s = _json.loads(sf.read_text())
+    s["last_task_seq"] = 9999
+    sf.write_text(_json.dumps(s, indent=2, sort_keys=True))
+
+    workdir = tmp_path / "wd"
+    workdir.mkdir()
+    cfg = WorkerConfig(
+        name=name,
+        server_url="http://_",
+        workdir=workdir,
+        state_file=sf,
+        poll_interval_sec=0.05,
+        log_flush_sec=0.1,
+        log_flush_bytes=1,
+        sigterm_grace_sec=2.0,
+    )
+    runner = WorkerRunner(cfg, _ClientAdapter(client, token))
+
+    _signed_submit(
+        client,
+        user,
+        {
+            "worker_name": name,
+            "kind": "command",
+            "payload": "touch /tmp/should-not-run-RE-SEQ",
+            "collect": [],
+            "limits": {"max_total_size_bytes": 1024, "max_files": 10},
+        },
+    )
+    runner.tick()
+
+    # Task should have been rejected: state FAILED with bad_task_signature
+    # (the runner reuses that error path for any pre-execute rejection).
+    last = client.app.state.conn.execute(
+        "SELECT state, error FROM tasks WHERE worker_name=? ORDER BY worker_seq DESC LIMIT 1",
+        (name,),
+    ).fetchone()
+    assert last["state"] == "FAILED"
+    assert "out-of-order" in (last["error"] or "")
+
+
+def test_runner_advances_seq_after_each_task(
+    client, user, worker_token, tmp_path, seed_worker_state
+) -> None:
+    """After executing a task, last_task_seq should advance to that task's seq."""
+    import json as _json
+
+    name, token = worker_token
+    seed_worker_state(tmp_path / "state.json", name=name)
+    sf = tmp_path / "state.json"
+
+    workdir = tmp_path / "wd"
+    workdir.mkdir()
+    cfg = WorkerConfig(
+        name=name,
+        server_url="http://_",
+        workdir=workdir,
+        state_file=sf,
+        poll_interval_sec=0.05,
+        log_flush_sec=0.1,
+        log_flush_bytes=1,
+        sigterm_grace_sec=2.0,
+    )
+    runner = WorkerRunner(cfg, _ClientAdapter(client, token))
+
+    _signed_submit(
+        client,
+        user,
+        {
+            "worker_name": name,
+            "kind": "command",
+            "payload": "echo first",
+            "collect": [],
+            "limits": {"max_total_size_bytes": 1024, "max_files": 10},
+        },
+    )
+    runner.tick()
+    s = _json.loads(sf.read_text())
+    assert s["last_task_seq"] == 1
+
+    _signed_submit(
+        client,
+        user,
+        {
+            "worker_name": name,
+            "kind": "command",
+            "payload": "echo second",
+            "collect": [],
+            "limits": {"max_total_size_bytes": 1024, "max_files": 10},
+        },
+    )
+    runner.tick()
+    s = _json.loads(sf.read_text())
+    assert s["last_task_seq"] == 2
+
+
 def test_runner_quota_exceeded_marks_failed(
     client, user, worker_token, tmp_path, seed_worker_state
 ) -> None:

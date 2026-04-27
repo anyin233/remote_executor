@@ -36,6 +36,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     # late import to avoid circular -- routes depend on this module's deps
     from .routes import auth as auth_routes
+    from .routes import messages as messages_routes
     from .routes import tasks as tasks_routes
     from .routes import worker_api as worker_api_routes
     from .routes import workers as workers_routes
@@ -44,6 +45,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(workers_routes.router)
     app.include_router(tasks_routes.router)
     app.include_router(worker_api_routes.router)
+    app.include_router(messages_routes.router)
 
     return app
 

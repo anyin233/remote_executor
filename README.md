@@ -88,6 +88,39 @@ The worker also generates its own ed25519 keypair on first ``init`` and
 uploads the public part to the server (``workers.client_pubkey``); this is
 reserved for future worker→server reverse-direction signing and audit.
 
+## Per-worker command queue (ordered)
+
+Each worker has a strictly monotonic ``worker_seq`` (1, 2, 3, ...). Every
+task assigned to that worker gets the next id; the id is part of the
+signed canonical bytes. The worker persists ``last_task_seq`` in
+``state.json`` and rejects any task whose seq is ``<= last_task_seq``,
+guaranteeing ordered, replay-free execution.
+
+``next_queued_for_worker`` peeks at the lowest-``worker_seq`` ``QUEUED``
+task and atomically transitions it to ``RUNNING``, so submission order
+== execution order.
+
+## Controller message inbox (errors + state changes)
+
+Each user has a per-user message queue. Server-side hooks enqueue:
+
+- ``task_state``  — terminal transitions (COMPLETED, FAILED, CANCELLED, TIMEOUT)
+- ``worker_error`` — worker reported an error (quota exceeded, kill timeout,
+  bad task signature, out-of-order seq, …)
+
+Each message carries: ``task_id``, ``worker_name``, ``error`` (short reason),
+and a ``payload`` with ``state``, ``exit_code``, ``final_pwd``, and
+``task_payload`` (the original command). Drain via:
+
+```bash
+remote-executor ctl events           # one shot, marks read
+remote-executor ctl events --watch   # long-poll loop
+remote-executor ctl events --all     # include already-read
+```
+
+Endpoints (signed): ``GET /v1/messages?since_id=N&long_poll=true`` and
+``POST /v1/messages/ack`` (with ``{ids: [...]}``).
+
 ## Tests
 
 - `tests/unit/`   — 168+ unit + integration tests (FastAPI TestClient)

@@ -22,7 +22,7 @@ from ...shared.models import (
     WorkerPollResponse,
     WorkerStatus,
 )
-from .. import server_keys, storage, tasks_repo, workers_repo
+from .. import messages_repo, server_keys, storage, tasks_repo, workers_repo
 from ..app import DBDep, SettingsDep, WorkerDep
 
 router = APIRouter(prefix="/v1/worker", tags=["worker"])
@@ -176,6 +176,28 @@ def finish_task(req: WorkerFinish, w: WorkerDep, conn: DBDep) -> dict:
         if existing:
             continue
         tasks_repo.add_artifact(conn, req.task_id, art, blob_path="")
+
+    # Push a message to the submitter's controller inbox so 'ctl events' can
+    # surface terminal states (especially errors) without polling task status.
+    submitter_id = messages_repo.lookup_user_id_by_name(conn, t.submitter)
+    if submitter_id is not None:
+        kind = "task_state" if req.error is None else "worker_error"
+        messages_repo.enqueue(
+            conn,
+            user_id=submitter_id,
+            kind=kind,
+            task_id=req.task_id,
+            worker_name=w.name,
+            error=req.error,
+            payload={
+                "state": new.state.value,
+                "exit_code": req.exit_code,
+                "final_pwd": req.final_pwd,
+                "task_payload": t.payload,
+                "worker_seq": t.worker_seq,
+            },
+        )
+
     return {"ok": True, "state": new.state.value}
 
 

@@ -142,6 +142,25 @@ class CtlClient:
         return Task.model_validate(r.json())
 
     # ------------------------------------------------------------------
+    # Controller-message inbox
+    # ------------------------------------------------------------------
+
+    def fetch_messages(
+        self,
+        *,
+        since_id: int = 0,
+        include_read: bool = False,
+        long_poll: bool = False,
+    ) -> dict:
+        q = f"?since_id={since_id}&include_read={'true' if include_read else 'false'}&long_poll={'true' if long_poll else 'false'}"
+        r = self._signed("GET", f"/v1/messages{q}")
+        return r.json()
+
+    def ack_messages(self, ids: list[int]) -> int:
+        r = self._signed("POST", "/v1/messages/ack", body={"ids": list(ids)})
+        return int(r.json().get("acked", 0))
+
+    # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
 

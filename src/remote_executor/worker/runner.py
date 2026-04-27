@@ -80,6 +80,7 @@ class WorkerRunner:
         signed: SignedTask = resp.task
         try:
             self._verify_signed_task(signed)
+            self._enforce_seq(signed.task)
         except task_signing.TaskSignatureError as e:
             log.error("rejecting task %s: %s", signed.task.task_id, e)
             # Best-effort: try to mark the task FAILED on the server. A hostile
@@ -132,11 +133,34 @@ class WorkerRunner:
             server_pubkey_blob=pub,
         )
 
+    def _enforce_seq(self, task: Task) -> None:
+        """Strict-monotonic guard on the per-worker command id.
+
+        The server promises ``worker_seq`` strictly increases for each worker
+        as tasks are queued. The worker mirrors that promise: any seq <= the
+        last one it executed is dropped (replay / out-of-order delivery).
+        """
+        state = self.load_state()
+        last = int(state.get("last_task_seq", 0))
+        seq = int(task.worker_seq)
+        if seq <= last:
+            raise task_signing.TaskSignatureError(
+                f"out-of-order worker_seq: got {seq}, last_seen {last}"
+            )
+
+    def _commit_seq(self, task: Task) -> None:
+        state = self.load_state()
+        state["last_task_seq"] = int(task.worker_seq)
+        self.save_state(state)
+
     # ------------------------------------------------------------------
     # Single-task execution
     # ------------------------------------------------------------------
 
     def execute_task(self, task: Task) -> None:
+        # Once we agree to execute this task, advance our seq cursor so a
+        # later replay of the same task_id (with the same seq) is rejected.
+        self._commit_seq(task)
         state = self.load_state()
         pwd = state.get("pwd") or str(self.config.workdir)
 

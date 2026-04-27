@@ -102,6 +102,7 @@ class Task(BaseModel):
     artifacts: list[Artifact] = Field(default_factory=list)
     error: str | None = None
     fetch_path: str | None = None  # only for kind="fetch"
+    worker_seq: int = 0  # per-worker monotonic command id; signed and verified
 
 
 class TaskSubmit(BaseModel):

@@ -247,3 +247,52 @@ def fetch_cmd(
     cli = _client_from_session()
     t = cli.fetch(worker, path=path, glob=glob)
     typer.echo(t.task_id)
+
+
+@app.command("events")
+def events_cmd(
+    since_id: int = typer.Option(0, "--since"),
+    watch: bool = typer.Option(False, "--watch", help="long-poll loop"),
+    include_read: bool = typer.Option(False, "--all", help="include already-read messages"),
+    ack: bool = typer.Option(True, "--ack/--no-ack", help="mark messages read after printing"),
+) -> None:
+    """Drain the controller-message inbox: terminal task states, worker errors,
+    server errors. Each message describes WHICH task on WHICH worker hit
+    WHICH error, with the original payload included for triage."""
+    import time as _time
+
+    cli = _client_from_session()
+    cur = since_id
+    while True:
+        data = cli.fetch_messages(
+            since_id=cur, include_read=include_read, long_poll=watch
+        )
+        msgs = data.get("messages") or []
+        for m in msgs:
+            kind = m["kind"]
+            tid = m.get("task_id") or "-"
+            worker_name = m.get("worker_name") or "-"
+            err = m.get("error") or ""
+            payload = m.get("payload") or {}
+            state = payload.get("state", "")
+            line = (
+                f"#{m['id']:>5}  {m['created_at']}  {kind:<14}"
+                f"  worker={worker_name}  task={tid}  state={state}"
+            )
+            typer.echo(line)
+            if err:
+                typer.echo(f"        error: {err}")
+            cmd = payload.get("task_payload")
+            if cmd:
+                preview = cmd if len(cmd) <= 200 else (cmd[:200] + "...")
+                typer.echo(f"        cmd:   {preview}")
+            if "exit_code" in payload and payload["exit_code"] is not None:
+                typer.echo(f"        exit:  {payload['exit_code']}")
+        if msgs:
+            cur = max(cur, data.get("next_since_id", cur))
+            if ack:
+                cli.ack_messages([m["id"] for m in msgs])
+        if not watch:
+            return
+        if not msgs:
+            _time.sleep(0.5)

@@ -41,6 +41,7 @@ def canonical_task_bytes(task: Task) -> bytes:
     payload = {
         "task_id": task.task_id,
         "worker_name": task.worker_name,
+        "worker_seq": int(task.worker_seq),
         "kind": task.kind.value,
         "payload": task.payload,
         "collect": list(task.collect),

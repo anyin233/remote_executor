@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 _SCHEMA_SQL = r"""
@@ -111,10 +111,29 @@ CREATE TABLE IF NOT EXISTS tasks (
     fetch_path       TEXT,
     purged           INTEGER NOT NULL DEFAULT 0,  -- bool
     last_access_at   TEXT,                  -- for LRU GC
-    cancel_requested INTEGER NOT NULL DEFAULT 0   -- bool
+    cancel_requested INTEGER NOT NULL DEFAULT 0,  -- bool
+    worker_seq       INTEGER NOT NULL DEFAULT 0   -- per-worker monotonic command id
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_worker_state ON tasks(worker_name, state);
 CREATE INDEX IF NOT EXISTS idx_tasks_submitted_at ON tasks(submitted_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_worker_seq ON tasks(worker_name, worker_seq);
+
+-- Per-user controller inbox. Server enqueues messages here as task states
+-- change or when the worker reports an error; ctl polls for them.
+CREATE TABLE IF NOT EXISTS controller_messages (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind          TEXT NOT NULL,            -- task_state | worker_error | server_error
+    task_id       TEXT,
+    worker_name   TEXT,
+    error         TEXT,                     -- short reason, NULL on success events
+    payload_json  TEXT NOT NULL,            -- structured detail
+    created_at    TEXT NOT NULL,
+    read_at       TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_msgs_user ON controller_messages(user_id, id);
+CREATE INDEX IF NOT EXISTS idx_msgs_unread
+    ON controller_messages(user_id, read_at) WHERE read_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS artifacts (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -165,16 +184,24 @@ def bootstrap(conn: sqlite3.Connection) -> None:
     if current == 1:
         # v1 -> v2: add workers.client_pubkey + server_signing_key table.
         # The CREATE TABLE IF NOT EXISTS above already created server_signing_key.
-        # Add the column to the existing workers table; SQLite ignores duplicates only
-        # via "IF NOT EXISTS" on tables, not columns, so guard with a try.
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(workers)")}
         if "client_pubkey" not in cols:
             conn.execute("ALTER TABLE workers ADD COLUMN client_pubkey BLOB")
-        conn.execute("UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
-        current = SCHEMA_VERSION
+        current = 2
+
+    if current == 2:
+        # v2 -> v3: add tasks.worker_seq + controller_messages table.
+        # The CREATE TABLE IF NOT EXISTS above created controller_messages.
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(tasks)")}
+        if "worker_seq" not in cols:
+            conn.execute(
+                "ALTER TABLE tasks ADD COLUMN worker_seq INTEGER NOT NULL DEFAULT 0"
+            )
+        current = 3
 
     if current != SCHEMA_VERSION:  # pragma: no cover -- future versions
         raise RuntimeError(f"unsupported schema version {current}")
+    conn.execute("UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
 
 
 def schema_version(conn: sqlite3.Connection) -> int:

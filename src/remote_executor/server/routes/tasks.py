@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from ...shared.models import LogStream, Task, TaskSubmit
-from .. import audit, storage, tasks_repo, workers_repo
+from .. import audit, messages_repo, storage, tasks_repo, workers_repo
 from ..app import DBDep, SettingsDep, SignedUserDep
 
 router = APIRouter(prefix="/v1", tags=["tasks"])
@@ -76,6 +76,24 @@ def cancel_task(
         target=task_id,
         key_fingerprint=sess.fingerprint,
     )
+    # Also push a message if the cancel landed in a terminal state
+    # straight away (i.e. the task was still QUEUED).
+    if tasks_repo.is_terminal(new.state):
+        submitter_id = messages_repo.lookup_user_id_by_name(conn, new.submitter)
+        if submitter_id is not None:
+            messages_repo.enqueue(
+                conn,
+                user_id=submitter_id,
+                kind="task_state",
+                task_id=task_id,
+                worker_name=new.worker_name,
+                error=new.error,
+                payload={
+                    "state": new.state.value,
+                    "task_payload": new.payload,
+                    "worker_seq": new.worker_seq,
+                },
+            )
     return new
 
 
