@@ -1,6 +1,8 @@
 # dragoon
 
-[![crates.io: dragoon-proto](https://img.shields.io/crates/v/dragoon-proto.svg?label=dragoon-proto)](https://crates.io/crates/dragoon-proto)
+[![crates.io: dragoon-server](https://img.shields.io/crates/v/dragoon-server.svg?label=dragoon-server)](https://crates.io/crates/dragoon-server)
+[![crates.io: dragoon-worker](https://img.shields.io/crates/v/dragoon-worker.svg?label=dragoon-worker)](https://crates.io/crates/dragoon-worker)
+[![crates.io: dragoon-ctl](https://img.shields.io/crates/v/dragoon-ctl.svg?label=dragoon-ctl)](https://crates.io/crates/dragoon-ctl)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 > **Disconnected Rapid Guidance Once-deployed Operational Network** — a
@@ -20,30 +22,46 @@ Three binaries, one Cargo workspace:
 | `dragoon-worker`  | Execution agent. Polls the server, runs shell payloads, streams logs/artifacts back. |
 | `dragoon-ctl`     | Controller CLI. Submits commands, tails logs, drains the message inbox. |
 
-The original Python implementation lives in git history (last commit:
-`8cce0de` deletes it). Wire format, SQLite schema, canonical strings and
-fingerprints are byte-for-byte unchanged — fixture parity tests in
-`crates/dragoon-proto/tests/` lock that down.
+## Install
 
-See [`docs/plans/2026-04-27-remote-executor-design.md`](docs/plans/2026-04-27-remote-executor-design.md)
-for the full design (auth model, protocol, state machine).
-
-## Build
+From crates.io:
 
 ```bash
+cargo install dragoon-server dragoon-worker dragoon-ctl
+```
+
+This drops the three binaries into `~/.cargo/bin/`. In production you
+typically only install `dragoon-server` on the public host, only
+`dragoon-worker` on the execution boxes, and only `dragoon-ctl` on your
+laptop. There is no shared runtime — each binary is statically linked.
+
+Build from source:
+
+```bash
+git clone https://github.com/cydia2001/dragoon
+cd dragoon
 cargo build --release --workspace
 # produces target/release/{dragoon-server, dragoon-worker, dragoon-ctl}
 ```
 
-Tests: `cargo test --workspace` (~120 unit + integration tests, including
-4 byte-for-byte parity fixtures and the auth_routes axum integration tests).
+## Documentation
 
-Lint: `cargo clippy --workspace --all-targets -- -D warnings` is clean.
+| Doc | What's in it |
+|---|---|
+| [docs/quickstart.md](docs/quickstart.md) | 5-minute loopback walkthrough — install → first command. Start here. |
+| [docs/deployment.md](docs/deployment.md) | Production: TLS, systemd units, multi-worker, firewall, backups. |
+| [docs/cli.md](docs/cli.md) | Every subcommand and flag for all three binaries. |
+| [docs/plans/2026-04-27-remote-executor-design.md](docs/plans/2026-04-27-remote-executor-design.md) | Full design: auth model, wire protocol, state machine. |
 
 ## Quick start (loopback, no TLS)
 
+The minimum end-to-end demo. Run on a single box; see
+[docs/quickstart.md](docs/quickstart.md) for what each step is doing
+and [docs/deployment.md](docs/deployment.md) for the multi-host TLS
+version.
+
 ```bash
-DATA=/tmp/re-demo
+DATA=/tmp/dragoon-demo
 mkdir -p "$DATA" && ssh-keygen -t ed25519 -f "$DATA/id" -N "" -q
 cat > "$DATA/server.toml" <<EOF
 [server]
@@ -53,29 +71,29 @@ bind_port = 8765
 public_url = "http://127.0.0.1:8765"
 EOF
 
-# admin pipeline
-echo hunter2 | ./target/release/dragoon-server user create --name alice --data-dir "$DATA/srv"
-TOTP_SECRET=...                                 # printed by the previous step
-./target/release/dragoon-server user pubkey add --user alice --pub "$DATA/id.pub" --data-dir "$DATA/srv"
-CODE=$(./target/release/dragoon-server token issue --worker lab-w1 --data-dir "$DATA/srv" | awk '{print $NF}')
+# 1. admin pipeline (one-time)
+echo hunter2 | dragoon-server user create --name alice --data-dir "$DATA/srv"
+# ^ records the TOTP secret printed here as $TOTP_SECRET
+dragoon-server user pubkey add --user alice --pub "$DATA/id.pub" --data-dir "$DATA/srv"
+CODE=$(dragoon-server token issue --worker lab-w1 --data-dir "$DATA/srv" | awk '{print $NF}')
 
-# server up
-./target/release/dragoon-server run --config "$DATA/server.toml" &
+# 2. start server
+dragoon-server run --config "$DATA/server.toml" &
 
-# worker register + run (on the same or a different box)
-./target/release/dragoon-worker init --server http://127.0.0.1:8765 --code "$CODE" \
+# 3. register + run worker (same or different box)
+dragoon-worker init --server http://127.0.0.1:8765 --code "$CODE" \
     --name lab-w1 --workdir "$DATA/wd" --state-file "$DATA/state.json"
-./target/release/dragoon-worker run --name lab-w1 --state-file "$DATA/state.json" \
+dragoon-worker run --name lab-w1 --state-file "$DATA/state.json" \
     --workdir "$DATA/wd" --server http://127.0.0.1:8765 &
 
-# ctl: log in, submit, watch
+# 4. controller: log in, submit, watch
 TOTP=$(oathtool --base32 --totp "$TOTP_SECRET")
-printf 'hunter2\n%s\n' "$TOTP" | ./target/release/dragoon-ctl login \
+printf 'hunter2\n%s\n' "$TOTP" | dragoon-ctl login \
     --server http://127.0.0.1:8765 --username alice --ssh-key "$DATA/id"
-./target/release/dragoon-ctl worker list
-TID=$(./target/release/dragoon-ctl submit lab-w1 -c "echo hello-from-rust && hostname")
-./target/release/dragoon-ctl tail "$TID"
-./target/release/dragoon-ctl events
+dragoon-ctl worker list
+TID=$(dragoon-ctl submit lab-w1 -c "echo hello-from-rust && hostname")
+dragoon-ctl tail "$TID"
+dragoon-ctl events
 ```
 
 ## Cross-compile a worker for another arch
