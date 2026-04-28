@@ -139,6 +139,115 @@ dragoon.example.com {
 
 Caddy auto-provisions Let's Encrypt certs; nginx needs `certbot` first.
 
+#### Option C: Cloudflare Tunnel (zero inbound ports)
+
+If you don't want to expose any inbound ports at all — useful when the
+server runs in a home lab, behind CGNAT, or on a host you can't easily
+get a public IP for — `cloudflared` builds an outbound tunnel from
+your server to Cloudflare's edge, and Cloudflare terminates TLS on
+your behalf. The server stays bound to `127.0.0.1` and the firewall
+stays fully closed.
+
+You'll need a domain on Cloudflare (free plan is fine).
+
+Install `cloudflared`:
+
+```bash
+# Debian/Ubuntu
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | \
+    sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared $(lsb_release -cs) main" | \
+    sudo tee /etc/apt/sources.list.d/cloudflared.list
+sudo apt update && sudo apt install cloudflared
+
+# or arch / nix / a static binary from
+# https://github.com/cloudflare/cloudflared/releases
+```
+
+Authenticate, create the tunnel, point DNS at it:
+
+```bash
+sudo cloudflared tunnel login                       # opens a browser
+sudo cloudflared tunnel create dragoon              # prints a UUID + creds path
+sudo cloudflared tunnel route dns dragoon dragoon.example.com
+```
+
+The `create` step writes a credentials file to
+`/root/.cloudflared/<UUID>.json` (or `~/.cloudflared/<UUID>.json`).
+Move it where you want and reference it from the config:
+
+```bash
+sudo install -d -o cloudflared -g cloudflared -m 0750 /etc/cloudflared
+sudo mv /root/.cloudflared/<UUID>.json /etc/cloudflared/
+sudo chown cloudflared:cloudflared /etc/cloudflared/<UUID>.json
+sudo chmod 0600 /etc/cloudflared/<UUID>.json
+```
+
+`/etc/cloudflared/config.yml`:
+
+```yaml
+tunnel: <UUID>
+credentials-file: /etc/cloudflared/<UUID>.json
+
+# Edge connection tuning. Defaults are fine for ctl traffic; the
+# `connectTimeout` matters because worker long-polls hold connections
+# for tens of seconds.
+originRequest:
+  connectTimeout: 30s
+  noHappyEyeballs: true        # IPv6 fallback isn't needed for loopback
+  # leave `disableChunkedEncoding` at its default (false) so `tail`
+  # streams without buffering the whole response
+
+ingress:
+  - hostname: dragoon.example.com
+    service: http://127.0.0.1:8765
+  - service: http_status:404
+```
+
+Run it under systemd:
+
+```bash
+sudo cloudflared service install
+sudo systemctl enable --now cloudflared.service
+```
+
+(`service install` reads the config you just wrote and generates the
+unit file. If you want full control instead, write your own unit that
+calls `cloudflared tunnel --config /etc/cloudflared/config.yml run`.)
+
+Update `server.toml` so the `public_url` matches the hostname clients
+actually see:
+
+```toml
+[server]
+public_url = "https://dragoon.example.com"
+```
+
+In this mode you also want to **skip Section 6 below** (the inbound
+443 firewall rule) — Cloudflare handles ingress, and opening 443 is
+strictly worse since it gives an attacker a fallback target if the
+tunnel is healthy.
+
+Three caveats specific to dragoon over Cloudflare Tunnel:
+
+1. **Free-plan body limit** — Cloudflare Free caps request bodies at
+   100 MB. If a worker collects a tarball larger than that, the
+   upload will fail at the edge with HTTP 413 before reaching the
+   server. Either cap `--max-size` on `dragoon-ctl submit`, or move
+   to a paid tier (200 MB on Pro, 500 MB on Business, 500 MB or
+   bespoke on Enterprise). Logs are streamed in chunks and aren't
+   affected.
+2. **Idle timeouts** — Cloudflare's edge will close idle HTTP
+   connections after ~100s. The worker's long-poll loop already runs
+   well below that ceiling (`--poll-interval 3` by default), so this
+   is fine in practice. Don't lower the worker poll interval *and*
+   raise `originRequest.connectTimeout` past 90s without testing.
+3. **No client IP in logs** — server-side audit entries see Cloudflare
+   edge IPs, not the original ctl IP. If you need real client IPs,
+   enable [Cloudflare Access policies](https://developers.cloudflare.com/cloudflare-one/identity/)
+   and trust the `Cf-Connecting-IP` header at the dragoon-server
+   layer (out of scope here).
+
 ### 5. systemd unit
 
 `/etc/systemd/system/dragoon-server.service`:
@@ -197,6 +306,17 @@ sudo ufw enable
 ```
 
 Port 8765 stays bound to `127.0.0.1` — never expose it directly.
+
+If you used **Option C (Cloudflare Tunnel)** above, drop the
+`allow 443/tcp` line — `cloudflared` doesn't need any inbound ports,
+and leaving 443 closed gives you the strongest posture (an attacker
+can't bypass the tunnel). The complete rule set in that mode is just:
+
+```bash
+sudo ufw default deny incoming
+sudo ufw allow OpenSSH
+sudo ufw enable
+```
 
 ## Bootstrap users and workers
 
