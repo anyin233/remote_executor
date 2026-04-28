@@ -7,11 +7,14 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde_json::Value;
 
 use dragoon_proto::{
-    models::{Artifact, LogStream, SignedTask, Task, TaskKind, WorkerStatus},
+    models::{Artifact, LogStream, SelfDestructPayload, SignedTask, Task, TaskKind, WorkerStatus},
     task_sig::verify_task,
 };
 
-use crate::{client::WorkerClient, collector, config::WorkerConfig, executor::TaskExecutor, pwd_state};
+use crate::{
+    client::WorkerClient, collector, config::WorkerConfig, executor::TaskExecutor, pwd_state,
+    self_destruct,
+};
 
 pub struct WorkerRunner {
     pub config: WorkerConfig,
@@ -142,6 +145,12 @@ impl WorkerRunner {
     async fn execute_task(&mut self, task: Task) -> Result<()> {
         // Commit seq cursor before exec so a duplicate replay is rejected.
         self.commit_seq(&task)?;
+
+        // self-destruct: report finish first (so the user sees COMPLETED),
+        // then delete files in best-effort order, then exit the process.
+        if matches!(task.kind, TaskKind::SelfDestruct) {
+            return self.run_self_destruct(task).await;
+        }
 
         // fetch tasks: collect-only, no shell.
         if matches!(task.kind, TaskKind::Fetch) {
@@ -292,6 +301,66 @@ impl WorkerRunner {
                 error,
             )
             .await
+    }
+
+    /// Handle a [`TaskKind::SelfDestruct`] task. Report `finish` to the
+    /// server first so the user sees `COMPLETED`, then perform the
+    /// best-effort filesystem deletion, then exit the process. Errors
+    /// from individual deletions are summarised in the `final_pwd`
+    /// field of the (already-sent) finish; we don't try to amend the
+    /// server record after the fact since the state file (and thus the
+    /// auth token) may already be gone.
+    async fn run_self_destruct(&mut self, task: Task) -> Result<()> {
+        let flags = match SelfDestructPayload::parse(&task.payload) {
+            Ok(p) => p,
+            Err(e) => {
+                let _ = self
+                    .client
+                    .finish(
+                        &task.task_id,
+                        Some(1),
+                        None,
+                        vec![],
+                        Some(format!("self_destruct: bad payload: {e}")),
+                    )
+                    .await;
+                return Ok(());
+            }
+        };
+
+        // Send the success record up-front. Once we start deleting
+        // files we may lose the ability to talk to the server.
+        let _ = self
+            .client
+            .finish(
+                &task.task_id,
+                Some(0),
+                Some(format!(
+                    "self_destruct planned: workdir={} state={} binary={}",
+                    flags.delete_workdir, flags.delete_state, flags.delete_binary
+                )),
+                vec![],
+                None,
+            )
+            .await;
+
+        let plan = self_destruct::DestructPlan {
+            flags,
+            workdir: self.config.workdir.clone(),
+            state_file: self.config.state_file.clone(),
+            binary: std::env::current_exe().ok(),
+        };
+        let report = self_destruct::perform(&plan);
+        if report.any_failed() {
+            tracing::error!("self-destruct partial failure: {}", report.summary());
+        } else {
+            tracing::info!("self-destruct: {}", report.summary());
+        }
+
+        // Hard exit — we've reported COMPLETED to the server, the
+        // state file is gone (or stale), and any further polling would
+        // either error out or be a security regression.
+        std::process::exit(0);
     }
 
     async fn run_fetch(&mut self, task: Task) -> Result<()> {
