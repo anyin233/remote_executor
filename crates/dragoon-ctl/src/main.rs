@@ -88,6 +88,25 @@ enum Cmd {
         #[arg(long)]
         no_ack: bool,
     },
+    /// Tell a worker to self-destruct: wipe its workdir, state file,
+    /// and (where the OS allows it) its own binary, then exit.
+    /// Irreversible — the worker cannot be recovered without
+    /// re-registering with a fresh code.
+    Destroy {
+        worker: String,
+        /// Don't wipe the worker's workdir.
+        #[arg(long)]
+        keep_workdir: bool,
+        /// Don't wipe the worker's state.json (auth token + pinned key).
+        #[arg(long)]
+        keep_state: bool,
+        /// Don't wipe the worker's running binary.
+        #[arg(long)]
+        keep_binary: bool,
+        /// Skip the interactive y/N prompt.
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -354,6 +373,47 @@ async fn main() -> Result<()> {
                     tokio::time::sleep(Duration::from_millis(500)).await;
                 }
             }
+        }
+        Cmd::Destroy { worker, keep_workdir, keep_state, keep_binary, yes } => {
+            let payload = dragoon_proto::models::SelfDestructPayload {
+                delete_workdir: !keep_workdir,
+                delete_state: !keep_state,
+                delete_binary: !keep_binary,
+            };
+            if !yes {
+                eprintln!(
+                    "About to send a SELF-DESTRUCT task to worker {worker:?}.\n  \
+                     delete_workdir={}\n  delete_state={}\n  delete_binary={}\n\
+                     This is irreversible — the worker cannot be recovered without \
+                     re-registering with a fresh code. Type 'yes' to proceed: ",
+                    payload.delete_workdir, payload.delete_state, payload.delete_binary,
+                );
+                let stdin = std::io::stdin();
+                let mut line = String::new();
+                stdin.lock().read_line(&mut line)?;
+                if line.trim() != "yes" {
+                    eprintln!("aborted.");
+                    return Ok(());
+                }
+            }
+            let c = client_from_session()?;
+            let t = c
+                .submit(
+                    &worker,
+                    TaskKind::SelfDestruct,
+                    &payload.to_json(),
+                    vec![],
+                    TaskLimits::default(),
+                    None,
+                )
+                .await?;
+            println!("{}", t.task_id);
+            eprintln!(
+                "self-destruct dispatched. Track via: dragoon-ctl events --watch  \
+                 (or  dragoon-ctl status {})",
+                t.task_id
+            );
+            Ok(())
         }
     }
 }
