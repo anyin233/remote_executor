@@ -223,6 +223,7 @@ Commands:
   pull     Download a completed task's collected artifacts
   fetch    Ad-hoc read of a worker's filesystem outside any task
   events   Drain or watch the per-user message inbox
+  destroy  Self-destruct a worker (wipe state + workdir + binary, then exit)
 ```
 
 Sessions are stored at `~/.config/dragoon/session.json` (chmod 0600).
@@ -361,6 +362,47 @@ Drains the per-user message inbox: `task_state` transitions, errors
 emitted by workers (`bad_task_signature`, etc.), and server-issued
 notifications. Acknowledged events are not re-delivered to other ctl
 sessions.
+
+### `dragoon-ctl destroy`
+
+```
+dragoon-ctl destroy <WORKER> [--keep-workdir] [--keep-state] [--keep-binary] [-y|--yes]
+```
+
+| Flag | Notes |
+|---|---|
+| `<WORKER>` | Name of the target worker. |
+| `--keep-workdir` | Don't wipe the worker's workdir. |
+| `--keep-state` | Don't wipe the worker's `state.json` (auth token + pinned key). |
+| `--keep-binary` | Don't wipe the worker's running binary. |
+| `-y, --yes` | Skip the interactive `yes` confirmation prompt. |
+
+**Irreversible.** Submits a signed `self_destruct` task to the worker.
+The worker verifies the signature exactly like any other task, reports
+`COMPLETED` to the server, then deletes — in this order — its
+workdir, state file, and own binary, then exits the process.
+
+After the task lands, the worker is gone:
+
+- The state file (with the auth token + the TOFU-pinned server key)
+  is removed, so the worker cannot resume polling even if its binary
+  somehow survives.
+- The binary itself is `unlink(2)`'d. On Linux/macOS this works while
+  the process is still running; the kernel keeps the inode alive
+  until the process exits a moment later. On Windows the OS holds an
+  exclusive lock and the binary deletion will fail (the rest of the
+  cleanup still happens).
+- The server's record of the worker stays for audit, but `worker
+  list` will show it as offline indefinitely. To bring up a
+  replacement, issue a fresh registration code with
+  `dragoon-server token issue --worker <NAME>` and `init` again.
+
+The unauthenticated case to watch for: a stolen ctl session token
+alone cannot trigger destruction — every `submit` is also signed with
+the user's SSH key, so loss of *both* the session and the key is
+required. Loss of the server's task-signing key would let an attacker
+forge tasks generally; in that scenario, `destroy` is no worse than
+any other task kind.
 
 ---
 

@@ -199,6 +199,57 @@ TID=$(dragoon-ctl fetch lab-w1 --path /var/log --glob "syslog*")
 dragoon-ctl pull "$TID" --out ./from-lab-w1/
 ```
 
+## Step 7 — Self-destruct a worker (irreversible)
+
+When the user asks you to **decommission**, **wipe**, **destroy**, or
+**self-destruct** a worker — typically because the host is being
+retired, the worker key may be compromised, or a temporary lab box is
+being torn down — use `dragoon-ctl destroy`.
+
+```bash
+# wipe everything (workdir, state file, binary) and exit the worker:
+dragoon-ctl destroy lab-w1 --yes
+# returns the task_id immediately; the worker exits a few seconds later.
+
+# preserve specific pieces if needed:
+dragoon-ctl destroy lab-w1 --keep-workdir --yes      # keep payloads/output
+dragoon-ctl destroy lab-w1 --keep-binary --yes       # keep the binary; only auth state is wiped
+```
+
+Confirm the worker is gone:
+
+```bash
+sleep 6
+dragoon-ctl worker list           # lab-w1 will read OFFLINE / stale last_seen
+dragoon-ctl status <DESTROY_TID>  # state=COMPLETED, exit=0
+```
+
+What this actually does:
+
+1. ctl submits a `kind=self_destruct` task signed with the user's
+   SSH key — same gate as any other submit.
+2. The worker verifies the server's task signature against the
+   pubkey it pinned at `init` time.
+3. The worker reports `COMPLETED` to the server, then deletes (in
+   order): `--workdir`, `--state-file`, `current_exe()`. Order
+   matters because we want the report to land *before* destroying
+   the auth token in `state.json`.
+4. The worker process exits. On Linux/macOS the binary is
+   successfully `unlink`'d while the process is still running.
+
+**Operationally** — this is irreversible. The worker cannot be
+recovered without re-registering against a fresh code from the
+server admin (`dragoon-server token issue --worker <NAME>`). If you
+might want the worker back later, prefer just `kill`'ing the
+systemd service and leaving the state file in place.
+
+If the user typed any of `destroy`, `decommission`, `wipe`, `self
+destruct`, `self-destruct`, "delete the worker", "tear down the
+worker": **always confirm before submitting** — read the user's
+intent back to them along with the planned deletion list, since
+this isn't recoverable. Pass `--yes` only after explicit
+confirmation in chat.
+
 ## Logout / clean up
 
 ```bash
