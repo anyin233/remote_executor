@@ -1,5 +1,21 @@
 # remote-executor
 
+> ## ⚠️ 免责声明 / Disclaimer
+>
+> 本项目实现的是**任意 shell 命令的远程执行**。使用者必须对所有使用行为承担
+> **全部法律责任**，包括但不限于：未经授权访问、超出授权范围的使用、违反目标主机
+> 所在法域相关法律法规（含《计算机信息系统安全保护条例》《网络安全法》以及目标系统
+> 所属国家／地区的同类法律）的行为。**在部署或使用本工具前，请确保你已取得对所有
+> 相关主机、网络以及数据的明确合法授权。** 作者与贡献者对因使用、误用或滥用本工具
+> 所产生的任何直接或间接损失、纠纷与法律后果**概不负责**。
+>
+> *This project performs **remote execution of arbitrary shell commands**. Users
+> assume **full legal responsibility** for all usage; the authors and
+> contributors disclaim any liability for damages, disputes, or legal
+> consequences arising from use, misuse, or abuse of this software. Use only
+> with explicit, lawful authorization for every system, network, and dataset
+> involved.*
+
 A public-relay command executor for long-running experiments. The model is
 **ctl → server → worker(s)** over HTTPS: every component connects out, so no
 NAT/firewall holes are needed on the worker boxes.
