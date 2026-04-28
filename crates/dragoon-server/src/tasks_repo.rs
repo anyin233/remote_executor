@@ -101,6 +101,7 @@ fn task_kind_from_str(s: &str) -> anyhow::Result<TaskKind> {
         "command" => TaskKind::Command,
         "script" => TaskKind::Script,
         "fetch" => TaskKind::Fetch,
+        "self_destruct" => TaskKind::SelfDestruct,
         other => anyhow::bail!("unknown task kind {other}"),
     })
 }
@@ -184,11 +185,7 @@ pub fn insert_task(
             task_id,
             worker_name,
             submitter,
-            match kind {
-                TaskKind::Command => "command",
-                TaskKind::Script => "script",
-                TaskKind::Fetch => "fetch",
-            },
+            kind.as_wire_str(),
             payload,
             serde_json::to_string(collect)?,
             serde_json::to_string(limits)?,
