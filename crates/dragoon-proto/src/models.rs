@@ -15,6 +15,10 @@ pub enum TaskKind {
     Command,
     Script,
     Fetch,
+    /// Worker-side self-destruct: delete state file / workdir / binary as
+    /// requested by the payload, then exit. Payload schema is
+    /// [`SelfDestructPayload`] serialised to JSON.
+    SelfDestruct,
 }
 
 impl TaskKind {
@@ -24,7 +28,58 @@ impl TaskKind {
             Self::Command => "command",
             Self::Script => "script",
             Self::Fetch => "fetch",
+            Self::SelfDestruct => "self_destruct",
         }
+    }
+}
+
+/// Payload contents for a [`TaskKind::SelfDestruct`] task.
+///
+/// Carried inside `task.payload` as a JSON string so the existing
+/// canonical-bytes machinery covers it end-to-end (the server-signed
+/// envelope binds the deletion plan to the task signature). Every
+/// field is optional and defaults to `true` — i.e. an empty `{}`
+/// payload means "delete everything."
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelfDestructPayload {
+    #[serde(default = "true_default")]
+    pub delete_workdir: bool,
+    #[serde(default = "true_default")]
+    pub delete_state: bool,
+    #[serde(default = "true_default")]
+    pub delete_binary: bool,
+}
+
+const fn true_default() -> bool {
+    true
+}
+
+impl Default for SelfDestructPayload {
+    fn default() -> Self {
+        Self {
+            delete_workdir: true,
+            delete_state: true,
+            delete_binary: true,
+        }
+    }
+}
+
+impl SelfDestructPayload {
+    /// Serialize to the canonical JSON form used in `task.payload`.
+    /// Keys are emitted in struct order; the server-side signing layer
+    /// does its own canonicalisation when computing TASK-V1 bytes.
+    pub fn to_json(self) -> String {
+        serde_json::to_string(&self).expect("SelfDestructPayload always serializable")
+    }
+
+    /// Parse a `task.payload` string into a [`SelfDestructPayload`].
+    /// An empty string parses as the default (all flags true).
+    pub fn parse(payload: &str) -> serde_json::Result<Self> {
+        if payload.trim().is_empty() {
+            return Ok(Self::default());
+        }
+        serde_json::from_str(payload)
     }
 }
 
@@ -272,16 +327,70 @@ mod tests {
         assert_eq!(TaskKind::Command.as_wire_str(), "command");
         assert_eq!(TaskKind::Script.as_wire_str(), "script");
         assert_eq!(TaskKind::Fetch.as_wire_str(), "fetch");
+        assert_eq!(TaskKind::SelfDestruct.as_wire_str(), "self_destruct");
     }
 
     #[test]
     fn task_kind_serde_round_trip() {
-        for k in [TaskKind::Command, TaskKind::Script, TaskKind::Fetch] {
+        for k in [
+            TaskKind::Command,
+            TaskKind::Script,
+            TaskKind::Fetch,
+            TaskKind::SelfDestruct,
+        ] {
             let s = serde_json::to_string(&k).unwrap();
             let parsed: TaskKind = serde_json::from_str(&s).unwrap();
             assert_eq!(parsed, k);
             assert_eq!(s.trim_matches('"'), k.as_wire_str());
         }
+    }
+
+    #[test]
+    fn self_destruct_payload_default_is_all_true() {
+        let p = SelfDestructPayload::default();
+        assert!(p.delete_workdir);
+        assert!(p.delete_state);
+        assert!(p.delete_binary);
+    }
+
+    #[test]
+    fn self_destruct_payload_empty_string_is_default() {
+        let p = SelfDestructPayload::parse("").unwrap();
+        assert_eq!(p, SelfDestructPayload::default());
+        let p = SelfDestructPayload::parse("   ").unwrap();
+        assert_eq!(p, SelfDestructPayload::default());
+    }
+
+    #[test]
+    fn self_destruct_payload_empty_object_is_default() {
+        let p = SelfDestructPayload::parse("{}").unwrap();
+        assert_eq!(p, SelfDestructPayload::default());
+    }
+
+    #[test]
+    fn self_destruct_payload_partial_overrides() {
+        let p = SelfDestructPayload::parse(r#"{"delete_binary":false}"#).unwrap();
+        assert!(p.delete_workdir);
+        assert!(p.delete_state);
+        assert!(!p.delete_binary);
+    }
+
+    #[test]
+    fn self_destruct_payload_round_trip() {
+        let p = SelfDestructPayload {
+            delete_workdir: false,
+            delete_state: true,
+            delete_binary: false,
+        };
+        let s = p.to_json();
+        let back = SelfDestructPayload::parse(&s).unwrap();
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn self_destruct_payload_rejects_unknown_fields() {
+        let err = SelfDestructPayload::parse(r#"{"bogus":true}"#).unwrap_err();
+        assert!(err.to_string().contains("bogus") || err.to_string().contains("unknown field"));
     }
 
     #[test]
