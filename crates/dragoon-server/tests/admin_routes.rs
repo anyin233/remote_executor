@@ -51,3 +51,56 @@ async fn admin_token_issue_unauthenticated_rejected() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn admin_user_create_returns_totp_and_recovery_codes() {
+    let me = bootstrap_logged_in_alice().await;
+    let body = serde_json::json!({"username": "bob", "password": "pw"});
+    let (s, v) = signed_call(&me, "POST", "/v1/admin/users", Some(&body)).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(v["id"].as_i64().unwrap() > 0);
+    assert!(!v["totp_secret"].as_str().unwrap().is_empty());
+    assert!(v["totp_uri"].as_str().unwrap().starts_with("otpauth://totp/"));
+    assert_eq!(v["recovery_codes"].as_array().unwrap().len(), 10);
+}
+
+#[tokio::test]
+async fn admin_user_create_duplicate_returns_409() {
+    let me = bootstrap_logged_in_alice().await;
+    let body = serde_json::json!({"username": "alice", "password": "pw"});
+    let (s, _) = signed_call(&me, "POST", "/v1/admin/users", Some(&body)).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn admin_user_revoke_invalidates_sessions() {
+    let me = bootstrap_logged_in_alice().await;
+    // first create bob then revoke him
+    let body = serde_json::json!({"username": "bob", "password": "pw"});
+    let (s, _) = signed_call(&me, "POST", "/v1/admin/users", Some(&body)).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, v) = signed_call(&me, "DELETE", "/v1/admin/users/bob", None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["revoked"].as_bool(), Some(true));
+    let conn = me.state.conn.lock().unwrap();
+    let row = dragoon_server::users_repo::get_user(&conn, "bob").unwrap().unwrap();
+    assert!(row.revoked_at.is_some());
+}
+
+#[tokio::test]
+async fn admin_user_passwd_changes_hash() {
+    let me = bootstrap_logged_in_alice().await;
+    let body = serde_json::json!({"username": "bob", "password": "old"});
+    let (s, _) = signed_call(&me, "POST", "/v1/admin/users", Some(&body)).await;
+    assert_eq!(s, StatusCode::OK);
+
+    let body = serde_json::json!({"password": "new"});
+    let (s, v) = signed_call(&me, "POST", "/v1/admin/users/bob/password", Some(&body)).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["ok"].as_bool(), Some(true));
+
+    let conn = me.state.conn.lock().unwrap();
+    let row = dragoon_server::users_repo::get_user(&conn, "bob").unwrap().unwrap();
+    assert!(dragoon_server::auth::verify_password("new", &row.password_hash));
+    assert!(!dragoon_server::auth::verify_password("old", &row.password_hash));
+}
