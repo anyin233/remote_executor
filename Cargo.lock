@@ -725,13 +725,20 @@ name = "dragoon-testkit"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "axum",
  "base64",
  "dragoon-proto",
+ "dragoon-server",
  "ed25519-dalek",
  "hex",
+ "http-body-util",
+ "rand 0.8.6",
  "serde",
  "serde_json",
  "ssh-key",
+ "tokio",
+ "totp-rs",
+ "tower",
 ]
 
 [[package]]

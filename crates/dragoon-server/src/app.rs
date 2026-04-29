@@ -59,6 +59,7 @@ pub fn create_app(state: AppState) -> Router {
     Router::new()
         .merge(routes::auth::router(state.clone()))
         .merge(routes::workers::router(state.clone()))
+        .merge(routes::admin::router(state.clone()))
         .merge(routes::tasks::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
         .merge(routes::worker_api::router(state))

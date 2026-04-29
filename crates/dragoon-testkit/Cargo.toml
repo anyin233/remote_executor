@@ -17,6 +17,7 @@ workspace = true
 
 [dependencies]
 dragoon-proto = { path = "../dragoon-proto", version = "0.1", features = ["signer-keyfile", "verify"] }
+dragoon-server = { path = "../dragoon-server", version = "0.1" }
 
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -25,3 +26,9 @@ hex = { workspace = true }
 anyhow = { workspace = true }
 ed25519-dalek = { workspace = true }
 ssh-key = { workspace = true }
+axum = { workspace = true }
+tower = { workspace = true }
+http-body-util = "0.1"
+tokio = { workspace = true }
+rand = { workspace = true }
+totp-rs = { workspace = true }
