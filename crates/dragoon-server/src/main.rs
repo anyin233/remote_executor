@@ -322,7 +322,12 @@ async fn serve(settings: Settings) -> Result<()> {
     let bind = format!("{}:{}", settings.bind_host, settings.bind_port);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     let state = build_state(settings)?;
-    let app = create_app(state);
+    let app = create_app(state.clone());
+    let sweep_conn = state.conn.clone();
+    let sweep_interval = state.settings.orphan_sweep_interval_sec;
+    tokio::spawn(async move {
+        dragoon_server::run_orphan_sweep_loop(sweep_conn, sweep_interval).await;
+    });
     tracing::info!("dragoon-server listening on {bind}");
     axum::serve(listener, app).await?;
     Ok(())
