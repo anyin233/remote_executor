@@ -32,6 +32,7 @@ pub async fn run_orphan_sweep_loop(
     }
     let dur = std::time::Duration::from_secs(interval_sec as u64);
     let mut ticker = tokio::time::interval(dur);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // skip the immediate tick — the lazy sweep on `token issue` already
     // covers the moment a code is rotated; the timer is for idle servers.
     ticker.tick().await;
@@ -42,7 +43,7 @@ pub async fn run_orphan_sweep_loop(
             match workers_repo::purge_expired_orphans(&c) {
                 Ok(v) => v,
                 Err(e) => {
-                    tracing::warn!("orphan sweep failed: {e}");
+                    tracing::warn!(error = %e, "orphan_sweep: purge_expired_orphans failed, skipping audit this tick");
                     Vec::new()
                 }
             }
@@ -51,6 +52,9 @@ pub async fn run_orphan_sweep_loop(
             continue;
         }
         let c = conn.lock().unwrap();
+        // Audit-log write failure is non-fatal — the sweep itself succeeded;
+        // a future operator who needs the deletion record can still see it
+        // in tracing logs.
         let _ = audit::log(
             &c,
             Some("system"),

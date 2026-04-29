@@ -21,7 +21,9 @@ async fn background_sweep_deletes_expired_orphan() {
     let task = tokio::spawn(async move {
         dragoon_server::run_orphan_sweep_loop(conn, interval).await
     });
-    tokio::time::sleep(Duration::from_millis(2_500)).await;
+    // Sleep long enough that two ticks have a chance to fire (interval=1s,
+    // first tick is skipped). Generous margin for CI under load.
+    tokio::time::sleep(Duration::from_millis(4_000)).await;
     task.abort();
 
     let conn = state.conn.lock().unwrap();
