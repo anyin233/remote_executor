@@ -3,38 +3,10 @@
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use http_body_util::BodyExt;
-use serde_json::Value;
 use tower::ServiceExt;
 
 use dragoon_server::app::create_app;
-use dragoon_testkit::{bootstrap_logged_in_alice, signed_headers};
-
-async fn signed_call(
-    me: &dragoon_testkit::LoggedInAlice,
-    method: &str,
-    path: &str,
-    body: Option<&Value>,
-) -> (StatusCode, Value) {
-    let app = create_app(me.state.clone());
-    let (headers, body_bytes) = signed_headers(me, method, path, body);
-    let mut req = Request::builder()
-        .method(method)
-        .uri(path);
-    for (k, v) in headers {
-        req = req.header(k, v);
-    }
-    if !body_bytes.is_empty() {
-        req = req.header(header::CONTENT_TYPE, "application/json");
-    }
-    let resp = app
-        .oneshot(req.body(Body::from(body_bytes)).unwrap())
-        .await
-        .unwrap();
-    let status = resp.status();
-    let body = resp.into_body().collect().await.unwrap().to_bytes();
-    let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-    (status, v)
-}
+use dragoon_testkit::{bootstrap_logged_in_alice, signed_call};
 
 #[tokio::test]
 async fn admin_token_issue_and_revoke() {

@@ -141,6 +141,39 @@ pub fn signed_headers(
     (headers, body_bytes)
 }
 
+/// Send a signed request as `me` against an in-memory `create_app(state)`
+/// and return `(status, body_json)`. Empty body is encoded as `{}` and
+/// no `Content-Type` header is sent. JSON parse failure -> `Value::Null`.
+pub async fn signed_call(
+    me: &LoggedInAlice,
+    method: &str,
+    path: &str,
+    body: Option<&serde_json::Value>,
+) -> (axum::http::StatusCode, serde_json::Value) {
+    use axum::body::Body;
+    use axum::http::{header, Request};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let app = dragoon_server::app::create_app(me.state.clone());
+    let (headers, body_bytes) = signed_headers(me, method, path, body);
+    let mut req = Request::builder().method(method).uri(path);
+    for (k, v) in headers {
+        req = req.header(k, v);
+    }
+    if !body_bytes.is_empty() {
+        req = req.header(header::CONTENT_TYPE, "application/json");
+    }
+    let resp = app
+        .oneshot(req.body(Body::from(body_bytes)).unwrap())
+        .await
+        .unwrap();
+    let status = resp.status();
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
+    (status, v)
+}
+
 fn current_totp(secret_b32: &str) -> String {
     use totp_rs::{Algorithm as TotpAlg, TOTP};
     let bytes = base32_decode(secret_b32).unwrap();
