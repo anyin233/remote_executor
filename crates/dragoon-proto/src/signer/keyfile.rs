@@ -31,15 +31,19 @@ pub struct KeyFileSigner {
 
 impl KeyFileSigner {
     /// Load from an OpenSSH-format private-key file.
-    pub fn from_openssh_file(path: impl AsRef<Path>, password: Option<&[u8]>) -> Result<Self, SignerError> {
+    pub fn from_openssh_file(
+        path: impl AsRef<Path>,
+        password: Option<&[u8]>,
+    ) -> Result<Self, SignerError> {
         let bytes = std::fs::read(path.as_ref())?;
         let pem = std::str::from_utf8(&bytes)
             .map_err(|e| SignerError::KeyParse(format!("openssh key not utf-8: {e}")))?;
-        let mut sk = SshPrivateKey::from_openssh(pem)
-            .map_err(|e| SignerError::KeyParse(e.to_string()))?;
+        let mut sk =
+            SshPrivateKey::from_openssh(pem).map_err(|e| SignerError::KeyParse(e.to_string()))?;
         if sk.is_encrypted() {
-            let pass = password
-                .ok_or_else(|| SignerError::KeyParse("key is encrypted but no password supplied".into()))?;
+            let pass = password.ok_or_else(|| {
+                SignerError::KeyParse("key is encrypted but no password supplied".into())
+            })?;
             sk = sk
                 .decrypt(pass)
                 .map_err(|e| SignerError::KeyParse(format!("decrypt: {e}")))?;

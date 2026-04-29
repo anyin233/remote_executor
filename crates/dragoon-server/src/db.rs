@@ -179,9 +179,7 @@ pub fn connect_in_memory() -> Result<Connection> {
 pub fn bootstrap(conn: &Connection) -> Result<()> {
     // Always make sure the version table exists so we can read the cursor
     // before deciding what else to apply.
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)",
-    )?;
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)")?;
     let mut current: i64 = conn
         .query_row("SELECT version FROM schema_version", [], |r| r.get(0))
         .unwrap_or(0);
@@ -369,7 +367,13 @@ mod tests {
         c.execute(
             "INSERT INTO user_pubkeys (user_id, fingerprint, alg, pubkey_blob, added_at)
              VALUES (?, ?, ?, ?, ?)",
-            rusqlite::params![uid, "SHA256:fp", "ssh-ed25519", &b"k"[..], "2026-01-01T00:00:00Z"],
+            rusqlite::params![
+                uid,
+                "SHA256:fp",
+                "ssh-ed25519",
+                &b"k"[..],
+                "2026-01-01T00:00:00Z"
+            ],
         )
         .unwrap();
         c.execute("DELETE FROM users WHERE id=?", [uid]).unwrap();

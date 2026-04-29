@@ -121,8 +121,8 @@ impl Signer for AgentSigner {
         // Determine flags: ssh-rsa keys must request rsa-sha2-512 signatures
         // explicitly via flag 4, or the agent returns a SHA-1 signature
         // which the verifier always rejects.
-        let (alg, _) = read_ssh_string(&self.pubkey_blob)
-            .map_err(|e| SignerError::Agent(e.to_string()))?;
+        let (alg, _) =
+            read_ssh_string(&self.pubkey_blob).map_err(|e| SignerError::Agent(e.to_string()))?;
         let flags: u32 = if alg == b"ssh-rsa" {
             SSH_AGENT_RSA_SHA2_512
         } else {
@@ -142,8 +142,8 @@ impl Signer for AgentSigner {
                 resp.first()
             )));
         }
-        let (sig_wire, _) = read_ssh_string(&resp[1..])
-            .map_err(|e| SignerError::Agent(e.to_string()))?;
+        let (sig_wire, _) =
+            read_ssh_string(&resp[1..]).map_err(|e| SignerError::Agent(e.to_string()))?;
         Ok(sig_wire.to_vec())
     }
 }
@@ -155,8 +155,8 @@ mod tests {
     use ed25519_dalek::{Signer as Ed25519Signer, SigningKey};
     use std::os::unix::net::UnixListener;
     use std::path::PathBuf;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
 
@@ -175,9 +175,7 @@ mod tests {
             blob.extend(ssh_string(signing_key.verifying_key().as_bytes()));
             let stop = Arc::new(AtomicBool::new(false));
             let listener = UnixListener::bind(&sock_path).expect("bind unix socket");
-            listener
-                .set_nonblocking(true)
-                .expect("set_nonblocking");
+            listener.set_nonblocking(true).expect("set_nonblocking");
             let stop_for_thread = Arc::clone(&stop);
             let pub_blob_clone = blob.clone();
             let handle = thread::spawn(move || {
@@ -287,8 +285,7 @@ mod tests {
         let sock = unique_sock_path();
         let agent = FakeAgent::start(sock.clone(), SigningKey::from_bytes(&[5u8; 32]));
         thread::sleep(Duration::from_millis(50));
-        let signer = AgentSigner::from_env(None, Some(sock.to_str().unwrap()))
-            .expect("from_env");
+        let signer = AgentSigner::from_env(None, Some(sock.to_str().unwrap())).expect("from_env");
         let msg = b"canonical bytes from ctl";
         let sig = signer.sign(msg).expect("sign");
         verify_ssh_wire_signature(&agent.pub_blob, &sig, msg)
@@ -311,8 +308,7 @@ mod tests {
 
         // a wrong fingerprint must error
         let bogus_fp = "SHA256:bogusbogusbogusbogusbogusbogusbogusbogusbogus";
-        let err =
-            AgentSigner::from_env(Some(bogus_fp), Some(sock.to_str().unwrap())).unwrap_err();
+        let err = AgentSigner::from_env(Some(bogus_fp), Some(sock.to_str().unwrap())).unwrap_err();
         assert!(matches!(err, SignerError::Agent(_)));
     }
 }

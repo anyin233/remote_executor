@@ -56,7 +56,7 @@ pub fn create_or_replace_register_code(
     name: &str,
     ttl_sec: i64,
 ) -> Result<String> {
-    purge_expired_orphans(conn)?;   // lazy sweep before inserting
+    purge_expired_orphans(conn)?; // lazy sweep before inserting
     let code = token_urlsafe(16);
     let h = sha256_hex(&code);
     let expires = iso_at(Utc::now() + Duration::seconds(ttl_sec));
@@ -108,9 +108,7 @@ pub fn finalize_register(
         return Err(InvalidRegisterCode::BadCode);
     }
     let expires = register_code_expires.unwrap_or_else(|| iso_now());
-    let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(
-        &expires.replace('Z', "+00:00"),
-    ) else {
+    let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(&expires.replace('Z', "+00:00")) else {
         return Err(InvalidRegisterCode::Expired);
     };
     if parsed.with_timezone(&Utc) <= Utc::now() {

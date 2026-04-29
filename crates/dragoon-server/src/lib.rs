@@ -23,10 +23,7 @@ use rusqlite::Connection;
 /// dropped); polite shutdown is handled by the runtime.
 ///
 /// `interval_sec == 0` returns immediately (sweep disabled).
-pub async fn run_orphan_sweep_loop(
-    conn: Arc<Mutex<Connection>>,
-    interval_sec: i64,
-) {
+pub async fn run_orphan_sweep_loop(conn: Arc<Mutex<Connection>>, interval_sec: i64) {
     if interval_sec <= 0 {
         return;
     }

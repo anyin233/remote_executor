@@ -43,8 +43,8 @@ pub fn verify_ssh_wire_signature(
         .map_err(|e| SignatureVerifyError::Malformed(e.to_string()))?;
     let sig_alg = std::str::from_utf8(alg_b)
         .map_err(|_| SignatureVerifyError::Malformed("alg field is not utf-8".into()))?;
-    let (raw_sig, _) = wire::read_ssh_string(rest)
-        .map_err(|e| SignatureVerifyError::Malformed(e.to_string()))?;
+    let (raw_sig, _) =
+        wire::read_ssh_string(rest).map_err(|e| SignatureVerifyError::Malformed(e.to_string()))?;
 
     let pub_key = parse_pubkey_blob(pubkey_blob)?;
     match pub_key {

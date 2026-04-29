@@ -190,7 +190,11 @@ async fn login_happy_then_signed_logout() {
         )
         .await
         .unwrap();
-    assert_eq!(resp.status(), StatusCode::OK, "signed logout should succeed");
+    assert_eq!(
+        resp.status(),
+        StatusCode::OK,
+        "signed logout should succeed"
+    );
 
     // sanity: silence unused
     let _ = Sha256::digest(b"x");

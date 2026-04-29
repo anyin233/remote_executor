@@ -123,8 +123,7 @@ pub fn signed_headers(
         .as_secs() as i64;
     let mut nonce_bytes = [0u8; 12];
     OsRng.fill_bytes(&mut nonce_bytes);
-    let nonce =
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(nonce_bytes);
+    let nonce = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(nonce_bytes);
     let canonical = canonical_string(method, path, ts, &nonce, &body_bytes);
     let raw = me.signing.sign(&canonical).to_bytes();
     let mut wire = ssh_string(b"ssh-ed25519");

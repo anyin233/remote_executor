@@ -69,25 +69,33 @@ impl TaskExecutor {
         // Spawn reader threads
         if let Some(stdout) = child.stdout.take() {
             let buf = Arc::clone(&self.stdout);
-            self.readers.push(thread::spawn(move || drain(stdout, &buf)));
+            self.readers
+                .push(thread::spawn(move || drain(stdout, &buf)));
         }
         if let Some(stderr) = child.stderr.take() {
             let buf = Arc::clone(&self.stderr);
-            self.readers.push(thread::spawn(move || drain(stderr, &buf)));
+            self.readers
+                .push(thread::spawn(move || drain(stderr, &buf)));
         }
         self.proc = Some(child);
         Ok(())
     }
 
     pub fn is_running(&mut self) -> bool {
-        let Some(p) = self.proc.as_mut() else { return false };
+        let Some(p) = self.proc.as_mut() else {
+            return false;
+        };
         matches!(p.try_wait(), Ok(None))
     }
 
     pub fn drain_log(&mut self, stream: dragoon_proto::models::LogStream) -> Vec<u8> {
         let (buf, drained) = match stream {
-            dragoon_proto::models::LogStream::Stdout => (Arc::clone(&self.stdout), &mut self.stdout_drained),
-            dragoon_proto::models::LogStream::Stderr => (Arc::clone(&self.stderr), &mut self.stderr_drained),
+            dragoon_proto::models::LogStream::Stdout => {
+                (Arc::clone(&self.stdout), &mut self.stdout_drained)
+            }
+            dragoon_proto::models::LogStream::Stderr => {
+                (Arc::clone(&self.stderr), &mut self.stderr_drained)
+            }
         };
         let guard = buf.lock().unwrap();
         let new_total = guard.len();
@@ -123,7 +131,10 @@ impl TaskExecutor {
     /// "wait timed out" message.
     pub fn wait(&mut self, timeout: Duration) -> Result<i32> {
         let deadline = Instant::now() + timeout;
-        let proc = self.proc.as_mut().ok_or_else(|| anyhow::anyhow!("not started"))?;
+        let proc = self
+            .proc
+            .as_mut()
+            .ok_or_else(|| anyhow::anyhow!("not started"))?;
 
         loop {
             if let Some(status) = proc.try_wait()? {
@@ -186,10 +197,7 @@ mod tests {
     #[test]
     fn run_echo_exits_zero() {
         let dir = tempfile::tempdir().unwrap();
-        let payload = pwd_state::wrap_payload_command(
-            "echo hello",
-            dir.path().to_str().unwrap(),
-        );
+        let payload = pwd_state::wrap_payload_command("echo hello", dir.path().to_str().unwrap());
         let mut ex = TaskExecutor::new(payload);
         ex.start().unwrap();
         let code = ex.wait(Duration::from_secs(10)).unwrap();
@@ -203,8 +211,7 @@ mod tests {
     #[test]
     fn cancel_sigterm_kills_quickly() {
         let dir = tempfile::tempdir().unwrap();
-        let payload =
-            pwd_state::wrap_payload_command("sleep 30", dir.path().to_str().unwrap());
+        let payload = pwd_state::wrap_payload_command("sleep 30", dir.path().to_str().unwrap());
         let mut ex = TaskExecutor::new(payload);
         ex.start().unwrap();
         thread::sleep(Duration::from_millis(50));

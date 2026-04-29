@@ -6,7 +6,10 @@
 
 use anyhow::Result;
 use chrono::Utc;
-use ed25519_dalek::{pkcs8::{DecodePrivateKey, EncodePrivateKey}, SigningKey};
+use ed25519_dalek::{
+    pkcs8::{DecodePrivateKey, EncodePrivateKey},
+    SigningKey,
+};
 use rand::{rngs::OsRng, RngCore};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -78,8 +81,8 @@ pub fn fingerprint(conn: &Connection) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dragoon_proto::task_sig::{canonical_task_bytes, sign_task, verify_task};
     use dragoon_proto::models::{Task, TaskKind, TaskLimits, TaskState};
+    use dragoon_proto::task_sig::{canonical_task_bytes, sign_task, verify_task};
 
     fn fresh() -> Connection {
         let c = crate::db::connect_in_memory().unwrap();

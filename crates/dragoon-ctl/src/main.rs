@@ -7,11 +7,11 @@ use std::time::Duration;
 use anyhow::{anyhow, Context, Result};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use clap::{Parser, Subcommand};
+use dragoon_ctl::client::CtlClient;
 use dragoon_proto::{
     models::{TaskKind, TaskLimits},
     signer::{agent::AgentSigner, keyfile::KeyFileSigner, Signer},
 };
-use dragoon_ctl::client::CtlClient;
 use serde_json::Value;
 
 #[derive(Parser, Debug)]
@@ -126,7 +126,13 @@ fn session_path() -> PathBuf {
     config_dir().join("session.json")
 }
 
-fn save_session(server_url: &str, token: &str, fingerprint: &str, expires_at: &str, ssh_key: Option<&PathBuf>) -> Result<()> {
+fn save_session(
+    server_url: &str,
+    token: &str,
+    fingerprint: &str,
+    expires_at: &str,
+    ssh_key: Option<&PathBuf>,
+) -> Result<()> {
     let p = session_path();
     if let Some(parent) = p.parent() {
         std::fs::create_dir_all(parent)?;
@@ -173,16 +179,16 @@ fn build_signer(
 }
 
 fn client_from_session() -> Result<CtlClient> {
-    let sess = load_session()?
-        .ok_or_else(|| anyhow!("not logged in; run 'ctl login' first"))?;
+    let sess = load_session()?.ok_or_else(|| anyhow!("not logged in; run 'ctl login' first"))?;
     let server_url = sess["server_url"].as_str().unwrap_or("");
     let token = sess["session_token"].as_str().map(String::from);
-    let signer: Box<dyn Signer + Send + Sync> = if let Some(k) = sess.get("ssh_key").and_then(Value::as_str) {
-        Box::new(KeyFileSigner::from_openssh_file(PathBuf::from(k), None)?)
-    } else {
-        let fp = sess.get("fingerprint").and_then(Value::as_str);
-        Box::new(AgentSigner::from_env(fp, None)?)
-    };
+    let signer: Box<dyn Signer + Send + Sync> =
+        if let Some(k) = sess.get("ssh_key").and_then(Value::as_str) {
+            Box::new(KeyFileSigner::from_openssh_file(PathBuf::from(k), None)?)
+        } else {
+            let fp = sess.get("fingerprint").and_then(Value::as_str);
+            Box::new(AgentSigner::from_env(fp, None)?)
+        };
     CtlClient::new(server_url, signer, true, token)
 }
 
@@ -197,7 +203,13 @@ async fn main() -> Result<()> {
         .init();
 
     match cli.command {
-        Cmd::Login { server, username, ssh_key, ssh_fingerprint, no_verify_tls } => {
+        Cmd::Login {
+            server,
+            username,
+            ssh_key,
+            ssh_fingerprint,
+            no_verify_tls,
+        } => {
             let signer = build_signer(ssh_key.as_ref(), ssh_fingerprint.as_deref())?;
             let fp = signer.fingerprint().to_string();
             let mut client = CtlClient::new(&server, signer, !no_verify_tls, None)?;
@@ -248,7 +260,15 @@ async fn main() -> Result<()> {
                 Ok(())
             }
         },
-        Cmd::Submit { worker, cmd, file, collect, timeout, max_size, max_files } => {
+        Cmd::Submit {
+            worker,
+            cmd,
+            file,
+            collect,
+            timeout,
+            max_size,
+            max_files,
+        } => {
             if cmd.is_some() == file.is_some() {
                 anyhow::bail!("exactly one of -c or -f is required");
             }
@@ -256,8 +276,8 @@ async fn main() -> Result<()> {
                 (TaskKind::Command, c)
             } else {
                 let f = file.unwrap();
-                let s = std::fs::read_to_string(&f)
-                    .with_context(|| format!("read {}", f.display()))?;
+                let s =
+                    std::fs::read_to_string(&f).with_context(|| format!("read {}", f.display()))?;
                 (TaskKind::Script, s)
             };
             let limits = TaskLimits {
@@ -266,10 +286,16 @@ async fn main() -> Result<()> {
                 timeout_sec: timeout,
             };
             let collect_globs = collect
-                .map(|s| s.split(',').map(|x| x.trim().to_string()).collect::<Vec<_>>())
+                .map(|s| {
+                    s.split(',')
+                        .map(|x| x.trim().to_string())
+                        .collect::<Vec<_>>()
+                })
                 .unwrap_or_default();
             let c = client_from_session()?;
-            let t = c.submit(&worker, kind, &payload, collect_globs, limits, None).await?;
+            let t = c
+                .submit(&worker, kind, &payload, collect_globs, limits, None)
+                .await?;
             println!("{}", t.task_id);
             Ok(())
         }
@@ -325,7 +351,12 @@ async fn main() -> Result<()> {
             println!("{}", t.task_id);
             Ok(())
         }
-        Cmd::Events { since, watch, all, no_ack } => {
+        Cmd::Events {
+            since,
+            watch,
+            all,
+            no_ack,
+        } => {
             let c = client_from_session()?;
             let mut cursor = since;
             loop {
@@ -350,7 +381,11 @@ async fn main() -> Result<()> {
                         println!("        error: {err}");
                     }
                     if !cmd.is_empty() {
-                        let preview = if cmd.len() <= 200 { cmd.to_string() } else { format!("{}...", &cmd[..200]) };
+                        let preview = if cmd.len() <= 200 {
+                            cmd.to_string()
+                        } else {
+                            format!("{}...", &cmd[..200])
+                        };
                         println!("        cmd:   {preview}");
                     }
                     if let Some(e) = exit {
@@ -374,7 +409,13 @@ async fn main() -> Result<()> {
                 }
             }
         }
-        Cmd::Destroy { worker, keep_workdir, keep_state, keep_binary, yes } => {
+        Cmd::Destroy {
+            worker,
+            keep_workdir,
+            keep_state,
+            keep_binary,
+            yes,
+        } => {
             let payload = dragoon_proto::models::SelfDestructPayload {
                 delete_workdir: !keep_workdir,
                 delete_state: !keep_state,

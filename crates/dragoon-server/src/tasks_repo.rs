@@ -38,10 +38,15 @@ pub fn new_task_id() -> String {
 fn allowed_transitions() -> HashMap<TaskState, HashSet<TaskState>> {
     use TaskState::*;
     let mut m: HashMap<TaskState, HashSet<TaskState>> = HashMap::new();
-    m.insert(Queued, [Running, Cancelling, Cancelled].into_iter().collect());
+    m.insert(
+        Queued,
+        [Running, Cancelling, Cancelled].into_iter().collect(),
+    );
     m.insert(
         Running,
-        [Completed, Failed, Timeout, Cancelling].into_iter().collect(),
+        [Completed, Failed, Timeout, Cancelling]
+            .into_iter()
+            .collect(),
     );
     m.insert(
         Cancelling,
@@ -117,9 +122,8 @@ fn row_to_task(conn: &Connection, r: &Row<'_>) -> anyhow::Result<Task> {
     let kind_s: String = r.get("kind")?;
 
     let mut artifacts = Vec::new();
-    let mut stmt = conn.prepare(
-        "SELECT path, size, sha256 FROM artifacts WHERE task_id=? ORDER BY id ASC",
-    )?;
+    let mut stmt =
+        conn.prepare("SELECT path, size, sha256 FROM artifacts WHERE task_id=? ORDER BY id ASC")?;
     for art in stmt.query_map([&task_id], |ar| {
         Ok(Artifact {
             path: ar.get(0)?,
@@ -228,7 +232,10 @@ pub fn next_queued_for_worker(conn: &Connection, worker_name: &str) -> Result<Op
             rusqlite::Error::FromSqlConversionFailure(
                 0,
                 rusqlite::types::Type::Text,
-                Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())),
+                Box::new(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    e.to_string(),
+                )),
             )
         })
     })
@@ -251,8 +258,8 @@ pub fn transition(
     new_state: TaskState,
     update: TransitionUpdate,
 ) -> Result<Task> {
-    let cur = get_task(conn, task_id)?
-        .ok_or_else(|| anyhow::anyhow!("task {task_id} not found"))?;
+    let cur =
+        get_task(conn, task_id)?.ok_or_else(|| anyhow::anyhow!("task {task_id} not found"))?;
     if !can_transition(cur.state, new_state) {
         anyhow::bail!(
             "cannot transition {} -> {}",
@@ -262,8 +269,9 @@ pub fn transition(
     }
 
     let mut sets: Vec<&str> = vec!["state=?"];
-    let mut vals: Vec<rusqlite::types::Value> =
-        vec![rusqlite::types::Value::Text(task_state_str(new_state).into())];
+    let mut vals: Vec<rusqlite::types::Value> = vec![rusqlite::types::Value::Text(
+        task_state_str(new_state).into(),
+    )];
 
     if let Some(ts) = update.started_at {
         sets.push("started_at=?");
@@ -288,18 +296,15 @@ pub fn transition(
     sets.push("last_access_at=?");
     vals.push(rusqlite::types::Value::Text(iso(Utc::now())));
 
-    let sql = format!(
-        "UPDATE tasks SET {} WHERE task_id=?",
-        sets.join(", ")
-    );
+    let sql = format!("UPDATE tasks SET {} WHERE task_id=?", sets.join(", "));
     vals.push(rusqlite::types::Value::Text(task_id.into()));
     conn.execute(&sql, rusqlite::params_from_iter(vals.iter()))?;
     Ok(get_task(conn, task_id)?.expect("present after update"))
 }
 
 pub fn request_cancel(conn: &Connection, task_id: &str) -> Result<Task> {
-    let cur = get_task(conn, task_id)?
-        .ok_or_else(|| anyhow::anyhow!("task {task_id} not found"))?;
+    let cur =
+        get_task(conn, task_id)?.ok_or_else(|| anyhow::anyhow!("task {task_id} not found"))?;
     if is_terminal(cur.state) {
         return Ok(cur);
     }
@@ -349,7 +354,13 @@ pub fn add_artifact(
 ) -> Result<()> {
     conn.execute(
         "INSERT INTO artifacts (task_id, path, size, sha256, blob_path) VALUES (?,?,?,?,?)",
-        params![task_id, artifact.path, artifact.size as i64, artifact.sha256, blob_path],
+        params![
+            task_id,
+            artifact.path,
+            artifact.size as i64,
+            artifact.sha256,
+            blob_path
+        ],
     )?;
     Ok(())
 }

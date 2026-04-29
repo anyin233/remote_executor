@@ -30,7 +30,10 @@ pub fn router(state: AppState) -> Router {
 
     let signed = Router::new()
         .route("/v1/auth/logout", post(logout))
-        .layer(middleware::from_fn_with_state(state.clone(), signed_request))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            signed_request,
+        ))
         .with_state(state);
 
     public.merge(signed)
@@ -40,12 +43,10 @@ pub fn router(state: AppState) -> Router {
 // Handlers
 // --------------------------------------------------------------------------
 
-async fn challenge(
-    State(state): State<AppState>,
-) -> Result<Json<AuthChallenge>, StatusCode> {
+async fn challenge(State(state): State<AppState>) -> Result<Json<AuthChallenge>, StatusCode> {
     let conn = state.conn.lock().unwrap();
-    let issued = authmod::issue_challenge(&conn, None)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let issued =
+        authmod::issue_challenge(&conn, None).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(AuthChallenge {
         challenge: issued.challenge,
         expires_at: issued.expires_at,

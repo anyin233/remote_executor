@@ -42,12 +42,7 @@ pub fn ensure_task_dir(blobs_root: &Path, task_id: &str) -> Result<PathBuf> {
 }
 
 /// Append `data` to the relevant log file. Returns the new total size.
-pub fn append_log(
-    blobs_root: &Path,
-    task_id: &str,
-    stream: LogStream,
-    data: &[u8],
-) -> Result<u64> {
+pub fn append_log(blobs_root: &Path, task_id: &str, stream: LogStream, data: &[u8]) -> Result<u64> {
     ensure_task_dir(blobs_root, task_id)?;
     let p = log_path(blobs_root, task_id, stream);
     let mut f = OpenOptions::new().create(true).append(true).open(&p)?;

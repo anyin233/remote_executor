@@ -27,10 +27,7 @@ pub struct DestructReport {
 
 impl DestructReport {
     pub fn any_failed(&self) -> bool {
-        let failed = |o: &Option<String>| {
-            o.as_deref()
-                .is_some_and(|s| s.starts_with("error:"))
-        };
+        let failed = |o: &Option<String>| o.as_deref().is_some_and(|s| s.starts_with("error:"));
         failed(&self.workdir) || failed(&self.state_file) || failed(&self.binary)
     }
 
@@ -113,7 +110,10 @@ mod tests {
     use std::fs;
     use tempfile::TempDir;
 
-    fn mk_plan(td: &TempDir, flags: SelfDestructPayload) -> (DestructPlan, PathBuf, PathBuf, PathBuf) {
+    fn mk_plan(
+        td: &TempDir,
+        flags: SelfDestructPayload,
+    ) -> (DestructPlan, PathBuf, PathBuf, PathBuf) {
         let workdir = td.path().join("wd");
         fs::create_dir_all(workdir.join("inner")).unwrap();
         fs::write(workdir.join("inner/a.txt"), b"data").unwrap();

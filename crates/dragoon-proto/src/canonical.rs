@@ -19,7 +19,13 @@ use sha2::{Digest, Sha256};
 use crate::constants::CANONICAL_VERSION;
 
 /// Build the canonical request bytes that a ctl signs and the server verifies.
-pub fn canonical_string(method: &str, path: &str, timestamp: i64, nonce: &str, body: &[u8]) -> Vec<u8> {
+pub fn canonical_string(
+    method: &str,
+    path: &str,
+    timestamp: i64,
+    nonce: &str,
+    body: &[u8],
+) -> Vec<u8> {
     let body_hash = if body.is_empty() {
         "0".repeat(64)
     } else {
@@ -73,7 +79,9 @@ mod tests {
     fn path_with_query_preserved() {
         let out = canonical_string("GET", "/v1/tasks/x/log?since_seq=5", 1, "n", b"");
         assert!(
-            std::str::from_utf8(&out).unwrap().contains("/v1/tasks/x/log?since_seq=5"),
+            std::str::from_utf8(&out)
+                .unwrap()
+                .contains("/v1/tasks/x/log?since_seq=5"),
             "path with query should be preserved verbatim"
         );
     }
@@ -93,6 +101,8 @@ mod tests {
     #[test]
     fn timestamp_is_decimal_no_padding() {
         let out = canonical_string("GET", "/p", 1_700_000_000_000, "n", b"");
-        assert!(std::str::from_utf8(&out).unwrap().contains("\n1700000000000\n"));
+        assert!(std::str::from_utf8(&out)
+            .unwrap()
+            .contains("\n1700000000000\n"));
     }
 }

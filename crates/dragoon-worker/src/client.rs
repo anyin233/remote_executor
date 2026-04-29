@@ -84,13 +84,7 @@ impl WorkerClient {
         Ok(r.json().await?)
     }
 
-    pub async fn log(
-        &self,
-        task_id: &str,
-        seq: u64,
-        stream: LogStream,
-        data: &[u8],
-    ) -> Result<()> {
+    pub async fn log(&self, task_id: &str, seq: u64, stream: LogStream, data: &[u8]) -> Result<()> {
         let body = LogChunk {
             task_id: task_id.into(),
             seq,
@@ -115,11 +109,7 @@ impl WorkerClient {
         data: Vec<u8>,
         sha256: &str,
     ) -> Result<()> {
-        let filename = rel_path
-            .rsplit('/')
-            .next()
-            .unwrap_or("blob")
-            .to_string();
+        let filename = rel_path.rsplit('/').next().unwrap_or("blob").to_string();
         let part = multipart::Part::bytes(data)
             .file_name(filename)
             .mime_str("application/octet-stream")?;

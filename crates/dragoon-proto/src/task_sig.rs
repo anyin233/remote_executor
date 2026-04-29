@@ -51,12 +51,7 @@ pub fn canonical_task_bytes(task: &Task) -> Vec<u8> {
         task.limits.timeout_sec.map_or(Value::Null, Value::from),
     );
 
-    let collect_arr: Vec<Value> = task
-        .collect
-        .iter()
-        .cloned()
-        .map(Value::String)
-        .collect();
+    let collect_arr: Vec<Value> = task.collect.iter().cloned().map(Value::String).collect();
 
     let mut root = BTreeMap::<&'static str, Value>::new();
     root.insert("collect", Value::Array(collect_arr));
@@ -200,7 +195,10 @@ mod tests {
         // The JSON body (everything after the TASK-V1\n prefix) must not
         // contain any space characters.
         let body = &s["TASK-V1\n".len()..];
-        assert!(!body.contains(' '), "compact JSON should not contain spaces");
+        assert!(
+            !body.contains(' '),
+            "compact JSON should not contain spaces"
+        );
     }
 
     #[test]

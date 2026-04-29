@@ -9,7 +9,9 @@ use clap::{Parser, Subcommand};
 use dragoon_proto::pubkey::parse_pubkey_blob;
 use dragoon_server::{
     app::{build_state, create_app},
-    audit, settings::Settings, users_repo, workers_repo,
+    audit,
+    settings::Settings,
+    users_repo, workers_repo,
 };
 use rusqlite::Connection;
 
@@ -191,7 +193,10 @@ fn main() -> Result<()> {
         }
         Cmd::User { cmd } => match cmd {
             UserCmd::Create {
-                name, password, config, data_dir,
+                name,
+                password,
+                config,
+                data_dir,
             } => {
                 let settings = settings_from(&config, &data_dir)?;
                 let conn = open_db(&settings)?;
@@ -206,7 +211,10 @@ fn main() -> Result<()> {
                     &serde_json::json!({}),
                 )?;
                 println!("User created: id={uid}");
-                println!("TOTP secret (otpauth://totp/{}:{}?secret={}):", settings.totp_issuer, name, secret);
+                println!(
+                    "TOTP secret (otpauth://totp/{}:{}?secret={}):",
+                    settings.totp_issuer, name, secret
+                );
                 println!("  {secret}");
                 println!("Recovery codes (one-shot; store somewhere safe):");
                 for c in codes {
@@ -214,25 +222,53 @@ fn main() -> Result<()> {
                 }
                 Ok(())
             }
-            UserCmd::Revoke { name, config, data_dir } => {
+            UserCmd::Revoke {
+                name,
+                config,
+                data_dir,
+            } => {
                 let settings = settings_from(&config, &data_dir)?;
                 let conn = open_db(&settings)?;
                 users_repo::revoke_user(&conn, &name)?;
-                audit::log(&conn, Some("server-cli"), "user.revoke", Some(&name), None, &serde_json::json!({}))?;
+                audit::log(
+                    &conn,
+                    Some("server-cli"),
+                    "user.revoke",
+                    Some(&name),
+                    None,
+                    &serde_json::json!({}),
+                )?;
                 println!("revoked: {name}");
                 Ok(())
             }
-            UserCmd::Passwd { name, config, data_dir } => {
+            UserCmd::Passwd {
+                name,
+                config,
+                data_dir,
+            } => {
                 let settings = settings_from(&config, &data_dir)?;
                 let conn = open_db(&settings)?;
                 let new = read_password_or_prompt(None)?;
                 users_repo::set_password(&conn, &name, &new)?;
-                audit::log(&conn, Some("server-cli"), "user.passwd", Some(&name), None, &serde_json::json!({}))?;
+                audit::log(
+                    &conn,
+                    Some("server-cli"),
+                    "user.passwd",
+                    Some(&name),
+                    None,
+                    &serde_json::json!({}),
+                )?;
                 println!("password updated");
                 Ok(())
             }
             UserCmd::Pubkey { cmd } => match cmd {
-                PubkeyCmd::Add { user, label, pub_, config, data_dir } => {
+                PubkeyCmd::Add {
+                    user,
+                    label,
+                    pub_,
+                    config,
+                    data_dir,
+                } => {
                     let settings = settings_from(&config, &data_dir)?;
                     let conn = open_db(&settings)?;
                     let u = users_repo::get_user(&conn, &user)?
@@ -247,32 +283,59 @@ fn main() -> Result<()> {
                     let _parsed = parse_pubkey_blob(&blob)?;
                     let fp = users_repo::add_pubkey(&conn, u.id, &blob, label.as_deref())?;
                     audit::log(
-                        &conn, Some("server-cli"), "pubkey.add", Some(&user),
-                        Some(&fp), &serde_json::json!({}),
+                        &conn,
+                        Some("server-cli"),
+                        "pubkey.add",
+                        Some(&user),
+                        Some(&fp),
+                        &serde_json::json!({}),
                     )?;
                     println!("{fp}");
                     Ok(())
                 }
-                PubkeyCmd::List { user, config, data_dir } => {
+                PubkeyCmd::List {
+                    user,
+                    config,
+                    data_dir,
+                } => {
                     let settings = settings_from(&config, &data_dir)?;
                     let conn = open_db(&settings)?;
                     let u = users_repo::get_user(&conn, &user)?
                         .ok_or_else(|| anyhow::anyhow!("unknown user: {user}"))?;
                     for k in users_repo::list_pubkeys(&conn, u.id)? {
-                        let suffix = if k.revoked_at.is_some() { " (revoked)" } else { "" };
-                        println!("{}  {}  {}{}", k.fingerprint, k.alg, k.label.as_deref().unwrap_or(""), suffix);
+                        let suffix = if k.revoked_at.is_some() {
+                            " (revoked)"
+                        } else {
+                            ""
+                        };
+                        println!(
+                            "{}  {}  {}{}",
+                            k.fingerprint,
+                            k.alg,
+                            k.label.as_deref().unwrap_or(""),
+                            suffix
+                        );
                     }
                     Ok(())
                 }
-                PubkeyCmd::Revoke { user, fingerprint, config, data_dir } => {
+                PubkeyCmd::Revoke {
+                    user,
+                    fingerprint,
+                    config,
+                    data_dir,
+                } => {
                     let settings = settings_from(&config, &data_dir)?;
                     let conn = open_db(&settings)?;
                     let u = users_repo::get_user(&conn, &user)?
                         .ok_or_else(|| anyhow::anyhow!("unknown user: {user}"))?;
                     let ok = users_repo::revoke_pubkey(&conn, u.id, &fingerprint)?;
                     audit::log(
-                        &conn, Some("server-cli"), "pubkey.revoke", Some(&user),
-                        Some(&fingerprint), &serde_json::json!({}),
+                        &conn,
+                        Some("server-cli"),
+                        "pubkey.revoke",
+                        Some(&user),
+                        Some(&fingerprint),
+                        &serde_json::json!({}),
                     )?;
                     println!("{}", if ok { "revoked" } else { "not found" });
                     Ok(())
@@ -280,26 +343,57 @@ fn main() -> Result<()> {
             },
         },
         Cmd::Token { cmd } => match cmd {
-            TokenCmd::Issue { worker, config, data_dir } => {
+            TokenCmd::Issue {
+                worker,
+                config,
+                data_dir,
+            } => {
                 let settings = settings_from(&config, &data_dir)?;
                 let conn = open_db(&settings)?;
                 let code = workers_repo::create_or_replace_register_code(
-                    &conn, &worker, settings.worker_register_code_ttl_sec,
+                    &conn,
+                    &worker,
+                    settings.worker_register_code_ttl_sec,
                 )?;
-                audit::log(&conn, Some("server-cli"), "worker.token.issue", Some(&worker), None, &serde_json::json!({}))?;
-                println!("register code (valid {} s): {code}", settings.worker_register_code_ttl_sec);
+                audit::log(
+                    &conn,
+                    Some("server-cli"),
+                    "worker.token.issue",
+                    Some(&worker),
+                    None,
+                    &serde_json::json!({}),
+                )?;
+                println!(
+                    "register code (valid {} s): {code}",
+                    settings.worker_register_code_ttl_sec
+                );
                 Ok(())
             }
-            TokenCmd::Revoke { worker, config, data_dir } => {
+            TokenCmd::Revoke {
+                worker,
+                config,
+                data_dir,
+            } => {
                 let settings = settings_from(&config, &data_dir)?;
                 let conn = open_db(&settings)?;
                 workers_repo::revoke(&conn, &worker)?;
-                audit::log(&conn, Some("server-cli"), "worker.token.revoke", Some(&worker), None, &serde_json::json!({}))?;
+                audit::log(
+                    &conn,
+                    Some("server-cli"),
+                    "worker.token.revoke",
+                    Some(&worker),
+                    None,
+                    &serde_json::json!({}),
+                )?;
                 println!("revoked");
                 Ok(())
             }
         },
-        Cmd::Audit { n, config, data_dir } => {
+        Cmd::Audit {
+            n,
+            config,
+            data_dir,
+        } => {
             let settings = settings_from(&config, &data_dir)?;
             let conn = open_db(&settings)?;
             for ev in audit::tail(&conn, n)?.into_iter().rev() {

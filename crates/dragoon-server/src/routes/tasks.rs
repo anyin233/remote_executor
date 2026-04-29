@@ -33,7 +33,10 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/tasks/:task_id/cancel", post(cancel))
         .route("/v1/tasks/:task_id/log", get(tail_log))
         .route("/v1/tasks/:task_id/artifact", get(download_artifact))
-        .layer(middleware::from_fn_with_state(state.clone(), signed_request))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            signed_request,
+        ))
         .with_state(state)
 }
 

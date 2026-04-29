@@ -36,8 +36,9 @@ fn fixtures_path() -> std::path::PathBuf {
 
 #[test]
 fn canonical_request_fixtures_match_python_byte_for_byte() {
-    let raw = std::fs::read_to_string(fixtures_path())
-        .expect("fixtures/canonical_request/cases.json missing — run python/scripts/dump_fixtures.py");
+    let raw = std::fs::read_to_string(fixtures_path()).expect(
+        "fixtures/canonical_request/cases.json missing — run python/scripts/dump_fixtures.py",
+    );
     let bundle: Bundle = serde_json::from_str(&raw).expect("malformed cases.json");
     assert!(!bundle.cases.is_empty(), "fixture bundle is empty");
 
@@ -60,7 +61,8 @@ fn canonical_request_fixtures_match_python_byte_for_byte() {
             .decode(&case.expected_canonical_b64)
             .expect("bad expected_canonical_b64");
         assert_eq!(
-            actual, expected,
+            actual,
+            expected,
             "case {}: canonical bytes differ\nrust:   {}\npython: {}",
             case.label,
             String::from_utf8_lossy(&actual),

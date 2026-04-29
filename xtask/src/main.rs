@@ -7,7 +7,11 @@ use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug)]
-#[command(name = "xtask", version, about = "remote-executor build/deploy orchestrator")]
+#[command(
+    name = "xtask",
+    version,
+    about = "remote-executor build/deploy orchestrator"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Cmd,
@@ -59,9 +63,7 @@ fn workspace_root() -> PathBuf {
 
 fn run(cmd: &mut Command) -> Result<()> {
     let label = format!("{cmd:?}");
-    let status = cmd
-        .status()
-        .with_context(|| format!("spawn {label}"))?;
+    let status = cmd.status().with_context(|| format!("spawn {label}"))?;
     if !status.success() {
         bail!("{label} exited with {status}");
     }
@@ -135,10 +137,19 @@ fn build_worker(triple: &str) -> Result<PathBuf> {
         run(Command::new("rustup").args(["target", "add", triple]))?;
     }
     println!("building dragoon-worker for {triple}…");
-    run(Command::new("cargo")
-        .current_dir(&root)
-        .args(["build", "--release", "-p", "dragoon-worker", "--target", triple]))?;
-    let bin = root.join("target").join(triple).join("release").join("dragoon-worker");
+    run(Command::new("cargo").current_dir(&root).args([
+        "build",
+        "--release",
+        "-p",
+        "dragoon-worker",
+        "--target",
+        triple,
+    ]))?;
+    let bin = root
+        .join("target")
+        .join(triple)
+        .join("release")
+        .join("dragoon-worker");
     if !bin.exists() {
         bail!("expected binary at {} after cargo build", bin.display());
     }
@@ -158,7 +169,12 @@ fn release_all() -> Result<()> {
     Ok(())
 }
 
-fn deploy_worker(host: &str, triple_override: Option<String>, install_path: &str, sudo: bool) -> Result<()> {
+fn deploy_worker(
+    host: &str,
+    triple_override: Option<String>,
+    install_path: &str,
+    sudo: bool,
+) -> Result<()> {
     let triple = match triple_override {
         Some(t) => t,
         None => detect_triple(host)?,
@@ -176,9 +192,9 @@ fn deploy_worker(host: &str, triple_override: Option<String>, install_path: &str
         format!("install -m 0755 {staging} {install_path}")
     };
     println!("ssh install -> {install_path}");
-    run(Command::new("ssh").arg(host).arg(format!(
-        "{install_cmd} && {install_path} --version"
-    )))?;
+    run(Command::new("ssh")
+        .arg(host)
+        .arg(format!("{install_cmd} && {install_path} --version")))?;
     Ok(())
 }
 
@@ -197,9 +213,12 @@ fn main() -> Result<()> {
             Ok(())
         }
         Cmd::ReleaseAllTriples => release_all(),
-        Cmd::DeployWorker { host, triple, install_path, sudo } => {
-            deploy_worker(&host, triple, &install_path, sudo)
-        }
+        Cmd::DeployWorker {
+            host,
+            triple,
+            install_path,
+            sudo,
+        } => deploy_worker(&host, triple, &install_path, sudo),
         Cmd::DetectTriple { host } => {
             let t = detect_triple(&host)?;
             println!("{t}");

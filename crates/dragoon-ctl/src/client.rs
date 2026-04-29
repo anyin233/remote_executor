@@ -15,7 +15,9 @@ use serde_json::Value;
 use dragoon_proto::{
     canonical::canonical_string,
     constants,
-    models::{AuthChallenge, AuthLoginRequest, AuthLoginResponse, Task, TaskKind, TaskLimits, TaskSubmit},
+    models::{
+        AuthChallenge, AuthLoginRequest, AuthLoginResponse, Task, TaskKind, TaskLimits, TaskSubmit,
+    },
     signer::Signer,
 };
 
@@ -84,7 +86,11 @@ impl CtlClient {
             .send()
             .await?;
         if !r.status().is_success() {
-            return Err(anyhow!("login failed: {} {}", r.status(), r.text().await.unwrap_or_default()));
+            return Err(anyhow!(
+                "login failed: {} {}",
+                r.status(),
+                r.text().await.unwrap_or_default()
+            ));
         }
         let resp: AuthLoginResponse = r.json().await?;
         self.session_token = Some(resp.session_token.clone());
@@ -92,7 +98,9 @@ impl CtlClient {
     }
 
     pub async fn logout(&mut self) -> Result<()> {
-        let _: Value = self.signed("POST", "/v1/auth/logout", Some(&serde_json::json!({}))).await?;
+        let _: Value = self
+            .signed("POST", "/v1/auth/logout", Some(&serde_json::json!({})))
+            .await?;
         self.session_token = None;
         Ok(())
     }
@@ -122,7 +130,8 @@ impl CtlClient {
     }
 
     pub async fn get_task(&self, task_id: &str) -> Result<Task> {
-        self.signed("GET", &format!("/v1/tasks/{task_id}"), None::<&Value>).await
+        self.signed("GET", &format!("/v1/tasks/{task_id}"), None::<&Value>)
+            .await
     }
 
     pub async fn cancel_task(&self, task_id: &str) -> Result<Task> {
@@ -144,8 +153,7 @@ impl CtlClient {
     }
 
     pub async fn download_artifact(&self, task_id: &str, name: &str) -> Result<bytes::Bytes> {
-        let encoded = url::form_urlencoded::byte_serialize(name.as_bytes())
-            .collect::<String>();
+        let encoded = url::form_urlencoded::byte_serialize(name.as_bytes()).collect::<String>();
         let resp = self
             .signed_request(
                 "GET",
@@ -183,7 +191,11 @@ impl CtlClient {
 
     pub async fn ack_messages(&self, ids: Vec<i64>) -> Result<i64> {
         let v: Value = self
-            .signed("POST", "/v1/messages/ack", Some(&serde_json::json!({"ids": ids})))
+            .signed(
+                "POST",
+                "/v1/messages/ack",
+                Some(&serde_json::json!({"ids": ids})),
+            )
             .await?;
         Ok(v.get("acked").and_then(Value::as_i64).unwrap_or(0))
     }

@@ -26,11 +26,7 @@ pub struct Collected {
     pub sha256: String,
 }
 
-pub fn collect(
-    root: &Path,
-    patterns: &[String],
-    limits: &TaskLimits,
-) -> Result<Vec<Collected>> {
+pub fn collect(root: &Path, patterns: &[String], limits: &TaskLimits) -> Result<Vec<Collected>> {
     if patterns.is_empty() {
         return Ok(Vec::new());
     }
@@ -110,7 +106,12 @@ mod tests {
     fn glob_recursive() {
         let dir = tempfile::tempdir().unwrap();
         make_tree(dir.path());
-        let out = collect(dir.path(), &["outputs/**/*.log".into()], &TaskLimits::default()).unwrap();
+        let out = collect(
+            dir.path(),
+            &["outputs/**/*.log".into()],
+            &TaskLimits::default(),
+        )
+        .unwrap();
         let paths: std::collections::HashSet<_> = out.iter().map(|c| c.rel_path.clone()).collect();
         assert!(paths.contains("outputs/a.log"));
         assert!(paths.contains("outputs/sub/b.log"));
