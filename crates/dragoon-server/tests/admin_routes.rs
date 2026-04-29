@@ -59,7 +59,10 @@ async fn admin_user_create_returns_totp_and_recovery_codes() {
     assert_eq!(s, StatusCode::OK);
     assert!(v["id"].as_i64().unwrap() > 0);
     assert!(!v["totp_secret"].as_str().unwrap().is_empty());
-    assert!(v["totp_uri"].as_str().unwrap().starts_with("otpauth://totp/"));
+    assert!(v["totp_uri"]
+        .as_str()
+        .unwrap()
+        .starts_with("otpauth://totp/"));
     assert_eq!(v["recovery_codes"].as_array().unwrap().len(), 10);
 }
 
@@ -82,7 +85,9 @@ async fn admin_user_revoke_invalidates_sessions() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(v["revoked"].as_bool(), Some(true));
     let conn = me.state.conn.lock().unwrap();
-    let row = dragoon_server::users_repo::get_user(&conn, "bob").unwrap().unwrap();
+    let row = dragoon_server::users_repo::get_user(&conn, "bob")
+        .unwrap()
+        .unwrap();
     assert!(row.revoked_at.is_some());
 }
 
@@ -99,16 +104,24 @@ async fn admin_user_passwd_changes_hash() {
     assert_eq!(v["ok"].as_bool(), Some(true));
 
     let conn = me.state.conn.lock().unwrap();
-    let row = dragoon_server::users_repo::get_user(&conn, "bob").unwrap().unwrap();
-    assert!(dragoon_server::auth::verify_password("new", &row.password_hash));
-    assert!(!dragoon_server::auth::verify_password("old", &row.password_hash));
+    let row = dragoon_server::users_repo::get_user(&conn, "bob")
+        .unwrap()
+        .unwrap();
+    assert!(dragoon_server::auth::verify_password(
+        "new",
+        &row.password_hash
+    ));
+    assert!(!dragoon_server::auth::verify_password(
+        "old",
+        &row.password_hash
+    ));
 }
 
 #[tokio::test]
 async fn admin_pubkey_add_then_list_then_revoke() {
-    use ed25519_dalek::SigningKey;
-    use dragoon_proto::task_sig::ed25519_public_blob;
     use base64::Engine;
+    use dragoon_proto::task_sig::ed25519_public_blob;
+    use ed25519_dalek::SigningKey;
     let me = bootstrap_logged_in_alice().await;
 
     let blob = ed25519_public_blob(&SigningKey::from_bytes(&[7u8; 32]));
@@ -145,9 +158,9 @@ async fn admin_pubkey_add_then_list_then_revoke() {
 
 #[tokio::test]
 async fn admin_pubkey_add_unknown_user_404() {
-    use ed25519_dalek::SigningKey;
-    use dragoon_proto::task_sig::ed25519_public_blob;
     use base64::Engine;
+    use dragoon_proto::task_sig::ed25519_public_blob;
+    use ed25519_dalek::SigningKey;
     let me = bootstrap_logged_in_alice().await;
     let blob = ed25519_public_blob(&SigningKey::from_bytes(&[8u8; 32]));
     let line = format!(
@@ -157,4 +170,23 @@ async fn admin_pubkey_add_unknown_user_404() {
     let body = serde_json::json!({"openssh_pubkey": line});
     let (s, _) = signed_call(&me, "POST", "/v1/admin/users/ghost/pubkeys", Some(&body)).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn admin_audit_returns_recent_rows() {
+    let me = bootstrap_logged_in_alice().await;
+    let body = serde_json::json!({});
+    let (s, _) = signed_call(&me, "POST", "/v1/admin/workers/lab-w1/token", Some(&body)).await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (s, v) = signed_call(&me, "GET", "/v1/admin/audit?n=1", None).await;
+    assert_eq!(s, StatusCode::OK);
+    let rows = v.as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0]["ts"].as_str().is_some());
+    assert_eq!(rows[0]["actor"].as_str(), Some("alice"));
+    assert_eq!(rows[0]["action"].as_str(), Some("admin.token.issue"));
+    assert_eq!(rows[0]["target"].as_str(), Some("lab-w1"));
+    assert!(rows[0]["key_fingerprint"].as_str().is_some());
+    assert!(rows[0]["metadata"].is_object());
 }

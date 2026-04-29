@@ -5,7 +5,7 @@
 //! Mounted behind `signed_request` middleware in `app::create_app`.
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     middleware,
     routing::{delete, get, post},
@@ -45,6 +45,7 @@ pub fn is_valid_name(s: &str) -> bool {
 
 pub fn router(state: AppState) -> Router {
     Router::new()
+        .route("/v1/admin/audit", get(audit_tail))
         .route("/v1/admin/workers/:name/token", post(token_issue))
         .route("/v1/admin/workers/:name", delete(worker_revoke))
         .route("/v1/admin/users", post(user_create))
@@ -58,8 +59,29 @@ pub fn router(state: AppState) -> Router {
             "/v1/admin/users/:name/pubkeys/*fingerprint",
             delete(pubkey_revoke),
         )
-        .layer(middleware::from_fn_with_state(state.clone(), signed_request))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            signed_request,
+        ))
         .with_state(state)
+}
+
+/// Query parameters for `GET /v1/admin/audit`.
+#[derive(Debug, Deserialize)]
+struct AuditTailQuery {
+    n: Option<i64>,
+}
+
+/// Return recent audit rows in reverse-chronological order.
+async fn audit_tail(
+    State(state): State<AppState>,
+    Query(query): Query<AuditTailQuery>,
+    Extension(_sess): Extension<SignedSession>,
+) -> Result<Json<Vec<audit::AuditRow>>, StatusCode> {
+    let n = query.n.unwrap_or(20).clamp(1, 1000);
+    let conn = state.conn.lock().unwrap();
+    let rows = audit::tail(&conn, n).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
 }
 
 /// Issue (or rotate) a one-shot register code for the named worker.
@@ -300,8 +322,8 @@ async fn pubkey_list(
     let user = users_repo::get_user(&conn, &name)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    let rows = users_repo::list_pubkeys(&conn, user.id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let rows =
+        users_repo::list_pubkeys(&conn, user.id).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(
         rows.into_iter()
             .map(|k| {
