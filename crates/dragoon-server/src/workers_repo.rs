@@ -56,7 +56,7 @@ pub fn create_or_replace_register_code(
     name: &str,
     ttl_sec: i64,
 ) -> Result<String> {
-    let _swept = purge_expired_orphans(conn)?;   // lazy sweep before inserting
+    purge_expired_orphans(conn)?;   // lazy sweep before inserting
     let code = token_urlsafe(16);
     let h = sha256_hex(&code);
     let expires = iso_at(Utc::now() + Duration::seconds(ttl_sec));
