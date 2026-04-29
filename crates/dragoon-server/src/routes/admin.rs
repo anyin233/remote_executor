@@ -8,11 +8,14 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     middleware,
-    routing::{delete, post},
+    routing::{delete, get, post},
     Extension, Json, Router,
 };
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::Deserialize;
 use serde_json::{json, Value};
+
+use dragoon_proto::pubkey::parse_pubkey_blob;
 
 use crate::{
     app::{signed_request, username_for, AppState, SignedSession},
@@ -47,6 +50,14 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/admin/users", post(user_create))
         .route("/v1/admin/users/:name", delete(user_revoke))
         .route("/v1/admin/users/:name/password", post(user_passwd))
+        .route(
+            "/v1/admin/users/:name/pubkeys",
+            get(pubkey_list).post(pubkey_add),
+        )
+        .route(
+            "/v1/admin/users/:name/pubkeys/*fingerprint",
+            delete(pubkey_revoke),
+        )
         .layer(middleware::from_fn_with_state(state.clone(), signed_request))
         .with_state(state)
 }
@@ -221,6 +232,122 @@ async fn user_passwd(
         &json!({}),
     );
     Ok(Json(json!({"ok": true})))
+}
+
+/// Request body for `POST /v1/admin/users/:name/pubkeys`.
+#[derive(Debug, Deserialize)]
+struct PubkeyAddBody {
+    openssh_pubkey: String,
+    #[serde(default)]
+    label: Option<String>,
+}
+
+/// Add a public key to a user account.
+///
+/// Parses the OpenSSH wire-format blob, validates it via `parse_pubkey_blob`,
+/// and stores it. Returns the computed `SHA256:` fingerprint on success.
+/// Responds with 404 if the named user does not exist.
+async fn pubkey_add(
+    State(state): State<AppState>,
+    Path(name): Path<String>,
+    Extension(sess): Extension<SignedSession>,
+    Json(body): Json<PubkeyAddBody>,
+) -> Result<Json<Value>, StatusCode> {
+    if !is_valid_name(&name) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let parts: Vec<&str> = body.openssh_pubkey.split_whitespace().collect();
+    if parts.len() < 2 {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let blob = B64
+        .decode(parts[1].as_bytes())
+        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+    if parse_pubkey_blob(&blob).is_err() {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let conn = state.conn.lock().unwrap();
+    let user = users_repo::get_user(&conn, &name)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let fp = users_repo::add_pubkey(&conn, user.id, &blob, body.label.as_deref())
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let actor = username_for(&conn, sess.0.user_id);
+    let _ = audit::log(
+        &conn,
+        Some(&actor),
+        "admin.pubkey.add",
+        Some(&name),
+        Some(&fp),
+        &json!({}),
+    );
+    Ok(Json(json!({"fingerprint": fp})))
+}
+
+/// List all public keys for a user account.
+///
+/// Returns each key's fingerprint, algorithm, label, added-at timestamp,
+/// and a boolean `revoked` field. Does not expose the raw blob.
+async fn pubkey_list(
+    State(state): State<AppState>,
+    Path(name): Path<String>,
+    Extension(_sess): Extension<SignedSession>,
+) -> Result<Json<Vec<Value>>, StatusCode> {
+    if !is_valid_name(&name) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let conn = state.conn.lock().unwrap();
+    let user = users_repo::get_user(&conn, &name)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let rows = users_repo::list_pubkeys(&conn, user.id)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|k| {
+                json!({
+                    "fingerprint": k.fingerprint,
+                    "alg": k.alg,
+                    "label": k.label,
+                    "added_at": k.added_at,
+                    "revoked": k.revoked_at.is_some(),
+                })
+            })
+            .collect(),
+    ))
+}
+
+/// Revoke a single public key identified by its fingerprint.
+///
+/// Returns `{"revoked": true}` on success.
+/// Responds with 404 if no matching key is found for this user.
+async fn pubkey_revoke(
+    State(state): State<AppState>,
+    Path((name, fp)): Path<(String, String)>,
+    Extension(sess): Extension<SignedSession>,
+) -> Result<Json<Value>, StatusCode> {
+    if !is_valid_name(&name) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let conn = state.conn.lock().unwrap();
+    let user = users_repo::get_user(&conn, &name)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let ok = users_repo::revoke_pubkey(&conn, user.id, &fp)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !ok {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let actor = username_for(&conn, sess.0.user_id);
+    let _ = audit::log(
+        &conn,
+        Some(&actor),
+        "admin.pubkey.revoke",
+        Some(&name),
+        Some(&fp),
+        &json!({}),
+    );
+    Ok(Json(json!({"revoked": true})))
 }
 
 #[cfg(test)]
