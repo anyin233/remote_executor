@@ -404,21 +404,30 @@ mod tests {
     #[test]
     fn task_limits_defaults_match_constants() {
         let l = TaskLimits::default();
-        assert_eq!(l.max_total_size_bytes, constants::DEFAULT_MAX_TOTAL_SIZE_BYTES);
+        assert_eq!(
+            l.max_total_size_bytes,
+            constants::DEFAULT_MAX_TOTAL_SIZE_BYTES
+        );
         assert_eq!(l.max_files, constants::DEFAULT_MAX_FILES);
         assert_eq!(l.timeout_sec, None);
     }
 
     #[test]
     fn worker_status_serde_uppercase() {
-        assert_eq!(serde_json::to_string(&WorkerStatus::Idle).unwrap(), "\"IDLE\"");
+        assert_eq!(
+            serde_json::to_string(&WorkerStatus::Idle).unwrap(),
+            "\"IDLE\""
+        );
         let back: WorkerStatus = serde_json::from_str("\"BUSY\"").unwrap();
         assert_eq!(back, WorkerStatus::Busy);
     }
 
     #[test]
     fn log_stream_serde_lowercase() {
-        assert_eq!(serde_json::to_string(&LogStream::Stdout).unwrap(), "\"stdout\"");
+        assert_eq!(
+            serde_json::to_string(&LogStream::Stdout).unwrap(),
+            "\"stdout\""
+        );
         let back: LogStream = serde_json::from_str("\"stderr\"").unwrap();
         assert_eq!(back, LogStream::Stderr);
     }

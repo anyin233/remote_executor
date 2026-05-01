@@ -59,6 +59,7 @@ pub fn create_app(state: AppState) -> Router {
     Router::new()
         .merge(routes::auth::router(state.clone()))
         .merge(routes::workers::router(state.clone()))
+        .merge(routes::admin::router(state.clone()))
         .merge(routes::tasks::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
         .merge(routes::worker_api::router(state))
@@ -116,10 +117,10 @@ pub async fn signed_request(
         .get(constants::HDR_SIG)
         .and_then(|v| v.to_str().ok());
 
-    let target_path = parts
-        .uri
-        .path_and_query()
-        .map_or_else(|| parts.uri.path().to_string(), |pq| pq.as_str().to_string());
+    let target_path = parts.uri.path_and_query().map_or_else(
+        || parts.uri.path().to_string(),
+        |pq| pq.as_str().to_string(),
+    );
 
     let result = if let (Some(ts), Some(nonce), Some(fp), Some(sig)) = (ts, nonce, fp, sig) {
         let conn = state.conn.lock().unwrap();

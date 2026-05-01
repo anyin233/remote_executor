@@ -56,6 +56,7 @@ pub fn create_or_replace_register_code(
     name: &str,
     ttl_sec: i64,
 ) -> Result<String> {
+    purge_expired_orphans(conn)?; // lazy sweep before inserting
     let code = token_urlsafe(16);
     let h = sha256_hex(&code);
     let expires = iso_at(Utc::now() + Duration::seconds(ttl_sec));
@@ -107,9 +108,7 @@ pub fn finalize_register(
         return Err(InvalidRegisterCode::BadCode);
     }
     let expires = register_code_expires.unwrap_or_else(|| iso_now());
-    let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(
-        &expires.replace('Z', "+00:00"),
-    ) else {
+    let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(&expires.replace('Z', "+00:00")) else {
         return Err(InvalidRegisterCode::Expired);
     };
     if parsed.with_timezone(&Utc) <= Utc::now() {
@@ -125,6 +124,25 @@ pub fn finalize_register(
     )
     .map_err(|_| InvalidRegisterCode::UnknownWorker)?;
     Ok((token, wid))
+}
+
+/// Delete `workers` rows whose register code expired before
+/// `dragoon-worker init` ever ran. Returns the names of deleted rows so
+/// the caller can audit. Does NOT touch revoked tombstones (revoked_at IS NOT NULL).
+pub fn purge_expired_orphans(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "DELETE FROM workers
+         WHERE token_hash IS NULL
+           AND register_code_expires IS NOT NULL
+           AND register_code_expires < ?
+           AND last_poll_at IS NULL
+           AND revoked_at IS NULL
+         RETURNING name",
+    )?;
+    let rows = stmt
+        .query_map([iso_now()], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
 }
 
 pub fn lookup_by_token(conn: &Connection, token: &str) -> Result<Option<Worker>> {
@@ -324,5 +342,69 @@ mod tests {
             get_client_pubkey(&c, "w1").unwrap().as_deref(),
             Some(&blob[..])
         );
+    }
+
+    #[test]
+    fn purge_expired_orphans_deletes_only_expired_unclaimed() {
+        let c = fresh();
+        // (a) fresh code — keep
+        create_or_replace_register_code(&c, "fresh", 600).unwrap();
+        // (c) registered worker — keep (set up before "expired" so the lazy
+        //     sweep wired into create_or_replace_register_code doesn't
+        //     prematurely remove the orphan we are about to create)
+        let code = create_or_replace_register_code(&c, "live", 600).unwrap();
+        let _ = finalize_register(&c, "live", &code, None).unwrap();
+        // (d) revoked worker tombstone — keep
+        let code = create_or_replace_register_code(&c, "revoked", 600).unwrap();
+        let _ = finalize_register(&c, "revoked", &code, None).unwrap();
+        revoke(&c, "revoked").unwrap();
+        // also force expired register_code on the revoked row to prove
+        // that revoked_at being set is what protects it
+        c.execute(
+            "UPDATE workers SET register_code_hash=?, register_code_expires=?
+             WHERE name=?",
+            rusqlite::params!["xx", "1970-01-01T00:00:00.000000Z", "revoked"],
+        )
+        .unwrap();
+        // (b) expired code, never claimed — DELETE
+        // Inserted last so no further create_or_replace_register_code call can
+        // trigger the lazy sweep and remove it before the explicit call below.
+        create_or_replace_register_code(&c, "expired", -1).unwrap();
+
+        let deleted = purge_expired_orphans(&c).unwrap();
+        assert_eq!(deleted, vec!["expired".to_string()]);
+
+        // sanity: the kept rows are still there
+        let names: Vec<String> = c
+            .prepare("SELECT name FROM workers ORDER BY name")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .filter_map(Result::ok)
+            .collect();
+        assert_eq!(names, vec!["fresh", "live", "revoked"]);
+    }
+
+    #[test]
+    fn purge_returns_empty_when_no_orphans() {
+        let c = fresh();
+        create_or_replace_register_code(&c, "fresh", 600).unwrap();
+        assert!(purge_expired_orphans(&c).unwrap().is_empty());
+    }
+
+    #[test]
+    fn create_or_replace_register_code_sweeps_orphans_first() {
+        let c = fresh();
+        create_or_replace_register_code(&c, "w1", -1).unwrap();
+        // w1 is now an expired orphan. Issuing a code for w2 must remove w1.
+        create_or_replace_register_code(&c, "w2", 600).unwrap();
+        let names: Vec<String> = c
+            .prepare("SELECT name FROM workers ORDER BY name")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .filter_map(Result::ok)
+            .collect();
+        assert_eq!(names, vec!["w2"]);
     }
 }

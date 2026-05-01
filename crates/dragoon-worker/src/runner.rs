@@ -227,7 +227,9 @@ impl WorkerRunner {
         }
 
         let exit_code = ex
-            .wait(Duration::from_secs_f64(2.0 + self.config.sigterm_grace_sec + 5.0))
+            .wait(Duration::from_secs_f64(
+                2.0 + self.config.sigterm_grace_sec + 5.0,
+            ))
             .ok();
 
         // final stdout pull + pwd marker extraction
@@ -239,14 +241,24 @@ impl WorkerRunner {
         if !residual_stdout.is_empty() {
             let _ = self
                 .client
-                .log(&task.task_id, stdout_seq, LogStream::Stdout, residual_stdout)
+                .log(
+                    &task.task_id,
+                    stdout_seq,
+                    LogStream::Stdout,
+                    residual_stdout,
+                )
                 .await;
         }
         let residual_stderr = total_stderr.get(stderr_seq as usize..).unwrap_or(&[]);
         if !residual_stderr.is_empty() {
             let _ = self
                 .client
-                .log(&task.task_id, stderr_seq, LogStream::Stderr, residual_stderr)
+                .log(
+                    &task.task_id,
+                    stderr_seq,
+                    LogStream::Stderr,
+                    residual_stderr,
+                )
                 .await;
         }
 
@@ -293,13 +305,7 @@ impl WorkerRunner {
         }
 
         self.client
-            .finish(
-                &task.task_id,
-                exit_code,
-                new_pwd,
-                artifacts,
-                error,
-            )
+            .finish(&task.task_id, exit_code, new_pwd, artifacts, error)
             .await
     }
 

@@ -96,7 +96,17 @@ async fn main() -> Result<()> {
             server,
             poll_interval,
             no_verify_tls,
-        } => run(name, state_file, workdir, server, poll_interval, no_verify_tls).await,
+        } => {
+            run(
+                name,
+                state_file,
+                workdir,
+                server,
+                poll_interval,
+                no_verify_tls,
+            )
+            .await
+        }
         Cmd::Status { name, state_file } => status(name, state_file),
     }
 }
@@ -125,7 +135,9 @@ async fn init(
     let client_pub_b64 = B64.encode(&client_pub_blob);
 
     let client = WorkerClient::new(&server, !no_verify_tls)?;
-    let resp = client.init(&name, &code, Some(client_pub_b64.clone())).await?;
+    let resp = client
+        .init(&name, &code, Some(client_pub_b64.clone()))
+        .await?;
 
     let state = json!({
         "name": name,
@@ -140,7 +152,10 @@ async fn init(
     });
     dragoon_worker::pwd_state::save_state(&state_file, &state)?;
     println!("registered as worker {name} (id={})", resp.worker_id);
-    println!("server task-signing fingerprint: {}", resp.server_key_fingerprint);
+    println!(
+        "server task-signing fingerprint: {}",
+        resp.server_key_fingerprint
+    );
     println!("state: {}", state_file.display());
     Ok(())
 }

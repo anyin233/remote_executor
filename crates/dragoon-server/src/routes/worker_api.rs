@@ -68,10 +68,15 @@ async fn init(
         None
     };
     let conn = state.conn.lock().unwrap();
-    let (token, wid) =
-        workers_repo::finalize_register(&conn, &req.name, &req.register_code, client_pub.as_deref())
-            .map_err(|_| StatusCode::UNAUTHORIZED)?;
-    let pub_blob = server_keys::get_public_blob(&conn).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let (token, wid) = workers_repo::finalize_register(
+        &conn,
+        &req.name,
+        &req.register_code,
+        client_pub.as_deref(),
+    )
+    .map_err(|_| StatusCode::UNAUTHORIZED)?;
+    let pub_blob =
+        server_keys::get_public_blob(&conn).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let fp = server_keys::fingerprint(&conn).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(WorkerInitResponse {
         worker_token: token,
@@ -147,7 +152,8 @@ async fn poll(
     )
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let priv_key = server_keys::get_private(&conn).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let priv_key =
+        server_keys::get_private(&conn).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let (signature_b64, server_key_fingerprint) = sign_task(&priv_key, &t);
     Ok(Json(WorkerPollResponse {
         task: Some(SignedTask {
@@ -237,14 +243,7 @@ async fn finish(
     )
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    workers_repo::update_status(
-        &conn,
-        &w.name,
-        "IDLE",
-        req.final_pwd.as_deref(),
-        None,
-    )
-    .ok();
+    workers_repo::update_status(&conn, &w.name, "IDLE", req.final_pwd.as_deref(), None).ok();
 
     for art in &req.artifacts {
         // skip duplicates

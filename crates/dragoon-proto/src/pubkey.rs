@@ -92,8 +92,7 @@ pub fn parse_pubkey_blob(blob: &[u8]) -> Result<ParsedPubKey, PubKeyError> {
             let (n_bytes, _) = wire::read_ssh_mpint(rest2)?;
             let e = BigUint::from_bytes_be(&e_bytes);
             let n = BigUint::from_bytes_be(&n_bytes);
-            let key =
-                RsaPublicKey::new(n, e).map_err(|e| PubKeyError::BadRsa(e.to_string()))?;
+            let key = RsaPublicKey::new(n, e).map_err(|e| PubKeyError::BadRsa(e.to_string()))?;
             // size() returns bytes; multiply by 8 for bits
             let bits = u32::try_from(key.size())
                 .map_err(|_| PubKeyError::BadRsa("rsa key too large to size".into()))?
@@ -141,10 +140,14 @@ mod tests {
     #[test]
     fn fingerprint_changes_with_input() {
         let a = fingerprint_pubkey_blob(&make_ed25519_blob(
-            SigningKey::from_bytes(&[1u8; 32]).verifying_key().as_bytes(),
+            SigningKey::from_bytes(&[1u8; 32])
+                .verifying_key()
+                .as_bytes(),
         ));
         let b = fingerprint_pubkey_blob(&make_ed25519_blob(
-            SigningKey::from_bytes(&[2u8; 32]).verifying_key().as_bytes(),
+            SigningKey::from_bytes(&[2u8; 32])
+                .verifying_key()
+                .as_bytes(),
         ));
         assert_ne!(a, b);
     }

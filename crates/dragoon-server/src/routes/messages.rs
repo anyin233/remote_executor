@@ -21,7 +21,10 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/v1/messages", get(list_messages))
         .route("/v1/messages/ack", post(ack_messages))
-        .layer(middleware::from_fn_with_state(state.clone(), signed_request))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            signed_request,
+        ))
         .with_state(state)
 }
 

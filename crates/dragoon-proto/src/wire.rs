@@ -85,7 +85,10 @@ mod tests {
 
     #[test]
     fn read_ssh_string_short_header() {
-        assert_eq!(read_ssh_string(b"\x00\x00\x00"), Err(WireError::ShortHeader(3)));
+        assert_eq!(
+            read_ssh_string(b"\x00\x00\x00"),
+            Err(WireError::ShortHeader(3))
+        );
         assert_eq!(read_ssh_string(b""), Err(WireError::ShortHeader(0)));
     }
 
@@ -95,7 +98,10 @@ mod tests {
         let buf = b"\x00\x00\x00\x10short";
         assert_eq!(
             read_ssh_string(buf),
-            Err(WireError::Truncated { needed: 20, have: 9 })
+            Err(WireError::Truncated {
+                needed: 20,
+                have: 9
+            })
         );
     }
 

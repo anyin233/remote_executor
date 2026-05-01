@@ -8,7 +8,9 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, Context, Result};
-use argon2::password_hash::{rand_core::OsRng as ArgonOsRng, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::{
+    rand_core::OsRng as ArgonOsRng, PasswordHasher, PasswordVerifier, SaltString,
+};
 use argon2::{Algorithm, Argon2, Params, PasswordHash, Version};
 use base64::{
     engine::general_purpose::{STANDARD as B64, URL_SAFE_NO_PAD as B64URL},
@@ -300,12 +302,7 @@ pub fn consume_challenge(conn: &Connection, challenge: &str) -> Result<bool> {
 // Nonces (per-user, replay defense)
 // --------------------------------------------------------------------------
 
-pub fn consume_nonce(
-    conn: &Connection,
-    user_id: i64,
-    nonce: &str,
-    ttl_sec: i64,
-) -> Result<bool> {
+pub fn consume_nonce(conn: &Connection, user_id: i64, nonce: &str, ttl_sec: i64) -> Result<bool> {
     let expires = Utc::now() + Duration::seconds(ttl_sec);
     let r = conn.execute(
         "INSERT INTO nonces (user_id, nonce, expires_at) VALUES (?,?,?)",
@@ -323,10 +320,7 @@ pub fn consume_nonce(
 }
 
 pub fn purge_expired_nonces(conn: &Connection) -> Result<usize> {
-    Ok(conn.execute(
-        "DELETE FROM nonces WHERE expires_at<?",
-        params![iso_now()],
-    )?)
+    Ok(conn.execute("DELETE FROM nonces WHERE expires_at<?", params![iso_now()])?)
 }
 
 // --------------------------------------------------------------------------
@@ -422,8 +416,11 @@ pub fn verify_signed_request(
         return Err(AuthError::Replay);
     }
 
-    let canonical = dragoon_proto::canonical::canonical_string(method, path, timestamp, nonce, body);
-    let sig_wire = B64.decode(signature_b64).map_err(|_| AuthError::BadSignature)?;
+    let canonical =
+        dragoon_proto::canonical::canonical_string(method, path, timestamp, nonce, body);
+    let sig_wire = B64
+        .decode(signature_b64)
+        .map_err(|_| AuthError::BadSignature)?;
     verify_ssh_wire_signature(&pub_blob, &sig_wire, &canonical)
         .map_err(|_| AuthError::BadSignature)?;
     Ok(sess)
